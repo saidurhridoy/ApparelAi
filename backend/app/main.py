@@ -7,12 +7,22 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
-from .database import engine, Base, DATABASE_URL
+from .database import engine, Base, DATABASE_URL, ensure_schema
 from .routers import auth, products, calculators, documents, users, admin, feedback
 
-Base.metadata.create_all(bind=engine)
+# Import must stay free of database I/O: a slow connect here stops the function
+# from loading at all, and the platform then answers every request - including
+# create-product - with an opaque FUNCTION_INVOCATION_FAILED. AUTO_CREATE_SCHEMA
+# is off by default on serverless (the managed database already has the schema);
+# when it is on, the work happens on the first request, inside the app, where a
+# failure can still be answered as JSON.
+SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+AUTO_CREATE_SCHEMA = os.getenv("AUTO_CREATE_SCHEMA", "0" if SERVERLESS else "1").lower() in ("1", "true", "yes")
 
 app = FastAPI(title="AI Merchandiser BD API", version="0.1.0", description="Bangladesh garment merchandising SaaS — tech packs, fabric consumption, costing.")
+
+if AUTO_CREATE_SCHEMA:
+    ensure_schema()
 
 def db_status() -> dict:
     """Cheap connectivity probe used by /health so a broken DATABASE_URL is obvious."""
@@ -156,6 +166,25 @@ def health():
 def db_health():
     """Direct database probe - answers 'is Postgres reachable with these settings'."""
     return db_status()
+
+
+@app.post("/api/health/schema")
+def apply_schema(key: str = ""):
+    """Apply CREATE TABLE IF NOT EXISTS deliberately, in one request.
+
+    On serverless the schema is not created during module init (see the import
+    guard at the top of this file), so a new table is applied here, with a
+    diagnostic key, and a failure is reported as JSON rather than as a crash.
+    """
+    expected = os.getenv("DIAGNOSTIC_KEY")
+    if not expected or key != expected:
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        Base.metadata.create_all(bind=engine)
+        return {"ok": True, "tables": sorted(Base.metadata.tables)}
+    except Exception as exc:
+        return JSONResponse(status_code=500, content={
+            "ok": False, "error": f"{type(exc).__name__}: {str(exc)[:300]}"})
 
 
 @app.get("/api/health/selfcheck")

@@ -45,13 +45,37 @@ engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False},
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
-# Open the pool once at start-up so the first user request after a cold start does
-# not pay for the TLS handshake (warm instances are reused for minutes on Vercel).
-if not DATABASE_URL.startswith("sqlite"):
+# No network I/O at import time on purpose. A connect or DDL statement inside
+# module init makes the whole function fail to load, and a serverless platform
+# reports that as an opaque FUNCTION_INVOCATION_FAILED for whichever request
+# happened to trigger the cold start - which is exactly the intermittent
+# "server error" users saw on product create. Schema creation is now explicit
+# (ensure_schema) and never allowed to take a request down with it.
+_schema_checked = False
+
+
+def ensure_schema(force: bool = False) -> bool:
+    """Create missing tables once per process. Never raises.
+
+    On serverless the schema is created deliberately (AUTO_CREATE_SCHEMA=1) rather
+    than on every cold start; a managed Postgres already carries the schema, and
+    re-running DDL with a 2 s cross-region connect is wasted time inside the
+    instance-init budget.
+    """
+    global _schema_checked
+    if _schema_checked and not force:
+        return True
+    import logging
+
     try:
-        engine.connect().close()
-    except Exception:  # pragma: no cover - a bad URL must not stop the app booting;
-        pass           # /health reports it instead of the whole function failing.
+        Base.metadata.create_all(bind=engine)
+        _schema_checked = True
+        return True
+    except Exception as exc:  # pragma: no cover - depends on the live database
+        logging.getLogger("ai-merchandiser-bd").warning(
+            "schema check failed (%s): %s", type(exc).__name__, str(exc).split("\n")[0][:200]
+        )
+        return False
 
 
 def get_db():

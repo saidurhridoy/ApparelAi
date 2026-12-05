@@ -79,3 +79,57 @@ def test_selfcheck_runs_the_real_flow_when_enabled(monkeypatch):
 def test_feedback_router_is_still_wired():
     """Regression guard: a bad edit once silently dropped the feedback router."""
     assert client.post("/api/feedback", json={"message": "still wired"}).status_code == 201
+
+
+def test_import_does_no_database_io(monkeypatch):
+    """Importing the app must not touch the database.
+
+    A connect or a DDL statement during module init makes the whole function fail
+    to load on a serverless platform, and every request it was meant to serve -
+    including create-product - comes back as FUNCTION_INVOCATION_FAILED with no
+    JSON. That is the crash this suite exists for, so pin the import path: no
+    engine.connect(), no metadata.create_all() while modules are being imported.
+    """
+    import importlib
+    import sys
+
+    from sqlalchemy.engine import Engine
+
+    calls = []
+    original_connect = Engine.connect
+
+    def tracking_connect(self, *args, **kwargs):
+        calls.append("connect")
+        return original_connect(self, *args, **kwargs)
+
+    monkeypatch.setattr(Engine, "connect", tracking_connect)
+    # Same environment a deployed function sees: serverless, schema managed
+    # outside the request path.
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("AUTO_CREATE_SCHEMA", raising=False)
+
+    # Re-import the package the way a cold serverless start would.
+    for name in [m for m in list(sys.modules) if m == "app" or m.startswith("app.")]:
+        sys.modules.pop(name, None)
+
+    importlib.import_module("app.main")
+
+    assert calls == [], f"import opened a database connection: {calls}"
+
+
+def test_schema_creation_failure_does_not_raise():
+    """ensure_schema swallows a broken database; /health reports it instead."""
+    from app import database
+
+    class BrokenEngine:
+        def connect(self, *a, **k):
+            raise RuntimeError("database is down")
+
+    original = database.engine
+    try:
+        database.engine = BrokenEngine()
+        database._schema_checked = False
+        assert database.ensure_schema(force=True) is False
+    finally:
+        database.engine = original
+        database._schema_checked = False
