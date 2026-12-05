@@ -49,18 +49,35 @@ async function proxy(req: NextRequest, ctx: { params: { path?: string[] } }) {
     body = await req.arrayBuffer();
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120_000);
+  const payload = body && body.byteLength > 0 ? body : undefined;
 
-  try {
-    const upstream = await fetch(target, {
+  // A cold function on the far side can fail the very first request. Retry once,
+  // and only for a read: a POST that throws may already have reached the backend,
+  // and silently repeating it could create the same product twice.
+  const attempt = async (signal: AbortSignal) =>
+    fetch(target, {
       method,
       headers: forwardedHeaders(req),
-      body: body && body.byteLength > 0 ? body : undefined,
+      body: payload,
       redirect: "manual",
-      signal: controller.signal,
+      signal,
       cache: "no-store",
     });
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 55_000);
+
+  try {
+    let upstream: Response;
+    try {
+      upstream = await attempt(controller.signal);
+    } catch (first: any) {
+      const retryable = method === "GET" || method === "HEAD";
+      if (first?.name === "AbortError" || !retryable) throw first;
+      console.warn(`[api-proxy] ${method} ${target} retrying after:`, first?.message || first);
+      await new Promise((r) => setTimeout(r, 350));
+      upstream = await attempt(controller.signal);
+    }
 
     const responseHeaders = new Headers();
     upstream.headers.forEach((value, key) => {
@@ -75,7 +92,8 @@ async function proxy(req: NextRequest, ctx: { params: { path?: string[] } }) {
       headers: responseHeaders,
     });
   } catch (error: any) {
-    const aborted = error?.name === "AbortError";
+    const aborted = error?.name === "AbortError" ||
+      /aborted|timeout/i.test(String(error?.message || ""));
     // Logged server-side (visible in the Next logs) so an incident is debuggable.
     console.error(`[api-proxy] ${method} ${target} failed:`, error);
     return Response.json(
@@ -86,7 +104,7 @@ async function proxy(req: NextRequest, ctx: { params: { path?: string[] } }) {
         proxy_error: aborted ? "timeout" : "upstream_unreachable",
         path: `/api/${segments.join("/")}`,
       },
-      { status: 502 },
+      { status: 502, headers: { "cache-control": "no-store" } },
     );
   } finally {
     clearTimeout(timeout);

@@ -1,5 +1,5 @@
-// All requests go to same-origin /api/* by default and are proxied to the backend
-// by next.config.js rewrites. Set NEXT_PUBLIC_API_URL only if the API lives on a
+// All requests go to same-origin /api/* by default; app/api/[...path]/route.ts
+// forwards them to the backend. Set NEXT_PUBLIC_API_URL only if the API lives on a
 // different public domain (e.g. api.example.com) and CORS is configured for it.
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
