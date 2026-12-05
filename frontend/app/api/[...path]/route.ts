@@ -1,0 +1,100 @@
+// Server-side proxy for every browser call to /api/*.
+//
+// Why not a next.config rewrite? A rewrite hands the request to the platform proxy,
+// and when the hop to the backend fails the browser receives a bare
+// "FUNCTION_INVOCATION_FAILED" page with a long opaque id — no JSON, no status, no
+// way for the app to explain itself. A real route handler lets us:
+//   * stream the body through (JSON, multipart uploads, form posts),
+//   * pass the backend status and headers back untouched (401, 409, PDF/Excel
+//     downloads with Content-Disposition),
+//   * and turn a failed hop into an honest JSON 502 the UI can show.
+//
+// It also keeps everything same-origin, so no CORS is involved for browser traffic.
+
+import { NextRequest } from "next/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const RAW = process.env.BACKEND_URL || "http://localhost:8000";
+const BACKEND = RAW.startsWith("http") ? RAW : `https://${RAW}`;
+
+// Headers that describe *our* hop and must not be forwarded verbatim.
+const HOP_BY_HOP = new Set([
+  "host", "connection", "keep-alive", "transfer-encoding", "upgrade",
+  "content-length", "accept-encoding", "proxy-authorization", "te", "trailer",
+]);
+
+function forwardedHeaders(req: NextRequest): Headers {
+  const out = new Headers();
+  req.headers.forEach((value, key) => {
+    if (!HOP_BY_HOP.has(key.toLowerCase())) out.set(key, value);
+  });
+  return out;
+}
+
+async function proxy(req: NextRequest, ctx: { params: { path?: string[] } }) {
+  const segments = ctx.params.path ?? [];
+  const search = req.nextUrl.search || "";
+  const target = `${BACKEND}/api/${segments.join("/")}${search}`;
+
+  const method = req.method.toUpperCase();
+  const hasBody = !(method === "GET" || method === "HEAD");
+
+  // Read the body once. Generated files are small (KBs) and uploads are capped at
+  // 10 MB by the API, so buffering is simpler and safer than piping a stream that
+  // can be reset mid-flight by the platform.
+  let body: ArrayBuffer | undefined;
+  if (hasBody) {
+    body = await req.arrayBuffer();
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120_000);
+
+  try {
+    const upstream = await fetch(target, {
+      method,
+      headers: forwardedHeaders(req),
+      body: body && body.byteLength > 0 ? body : undefined,
+      redirect: "manual",
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    const responseHeaders = new Headers();
+    upstream.headers.forEach((value, key) => {
+      // Content-Length is recomputed by the runtime; keep the rest (content-type,
+      // content-disposition for downloads, etc).
+      if (key.toLowerCase() !== "content-length") responseHeaders.set(key, value);
+    });
+
+    return new Response(await upstream.arrayBuffer(), {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers: responseHeaders,
+    });
+  } catch (error: any) {
+    const aborted = error?.name === "AbortError";
+    // Logged server-side (visible in the Next logs) so an incident is debuggable.
+    console.error(`[api-proxy] ${method} ${target} failed:`, error);
+    return Response.json(
+      {
+        detail: aborted
+          ? "The server took too long to answer. Please try again."
+          : "We could not reach the application server just now. Nothing you entered was lost — please try again in a moment.",
+        proxy_error: aborted ? "timeout" : "upstream_unreachable",
+        path: `/api/${segments.join("/")}`,
+      },
+      { status: 502 },
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export const GET = proxy;
+export const POST = proxy;
+export const PUT = proxy;
+export const PATCH = proxy;
+export const DELETE = proxy;
