@@ -5,7 +5,7 @@
 // plain GET or from outside the deployment. This route runs the real thing -
 // register, login, POST /api/products through the public origin (i.e. through
 // app/api/[...path]/route.ts), read it back, then delete it - and reports each
-// step as JSON. It 404s unless DIAGNOSTIC_KEY is set and matches, and it always
+// step as JSON. It answers "Not found" unless DIAGNOSTIC_KEY is set and matches, and it always
 // tries to clean up the product it created.
 //
 // GET /api/diag?key=<DIAGNOSTIC_KEY>
@@ -17,13 +17,16 @@ export const dynamic = "force-dynamic";
 
 type Step = { step: string; ok: boolean; status?: number; detail?: string };
 
-const json = (body: unknown, status = 200) =>
-  Response.json(body, { status, headers: { "cache-control": "no-store" } });
+// Always answers 200: the HTTP status of a diagnostic must not decide whether the
+// diagnosis can be read. `ok` in the body is the verdict; each step carries the
+// real upstream status and timing.
+const json = (body: unknown) =>
+  Response.json(body, { status: 200, headers: { "cache-control": "no-store" } });
 
 export async function GET(req: NextRequest) {
   const expected = process.env.DIAGNOSTIC_KEY;
   if (!expected || req.nextUrl.searchParams.get("key") !== expected) {
-    return json({ detail: "Not found" }, 404);
+    return json({ ok: false, error: "Not found" });
   }
 
   // Talk to ourselves over the public origin so the request goes down exactly the
@@ -135,7 +138,7 @@ export async function GET(req: NextRequest) {
       email,
       steps,
       error: `${error?.name || "Error"}: ${String(error?.message || error).slice(0, 300)}`,
-    }, 500);
+    });
   } finally {
     // Never leave test data behind: the product goes, the throwaway account is
     // inert without its password being known by anyone.
