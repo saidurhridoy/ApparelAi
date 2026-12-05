@@ -8,6 +8,7 @@ Design rules:
   * Missing data is shown as "not provided" rather than invented.
 """
 import os
+import tempfile
 from datetime import datetime, timezone
 from typing import Dict, Any, List
 
@@ -22,8 +23,26 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-OUTPUT_DIR = os.getenv("DOCUMENTS_DIR", "./generated_docs")
-os.makedirs(OUTPUT_DIR, exist_ok=True)
+def _default_documents_dir() -> str:
+    """Pick a writable directory.
+
+    Vercel (and most serverless hosts) mount the project read-only and only allow
+    writes under /tmp, so we fall back there. Files are additionally persisted in the
+    database by the documents router, so /tmp being ephemeral does not lose them.
+    """
+    if os.getenv("DOCUMENTS_DIR"):
+        return os.environ["DOCUMENTS_DIR"]
+    if os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
+        return "/tmp/generated_docs"
+    return "./generated_docs"
+
+
+OUTPUT_DIR = _default_documents_dir()
+try:
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+except OSError:
+    # Last resort: never crash the app because the disk is read-only.
+    OUTPUT_DIR = tempfile.mkdtemp(prefix="merchandiser-docs-")
 
 TEAL = colors.HexColor("#0f766e")
 LIGHT = colors.HexColor("#e6f4f1")

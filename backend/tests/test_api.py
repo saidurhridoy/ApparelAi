@@ -172,3 +172,52 @@ def test_calculator_validation_errors_surface_as_400():
         "size_breakdown": [{"size": "M", "quantity": 10}], "marker_efficiency_pct": 0, "wastage_pct": 3,
     }, headers=h)
     assert r.status_code == 400
+
+
+def test_document_survives_missing_disk_file():
+    """Serverless hosts wipe /tmp: the download must still work from the DB copy.
+
+    Driven purely over HTTP (plus the file path reported by the API) so it stays
+    independent of whichever in-memory session the dependency override is using.
+    """
+    import glob
+    import os
+
+    _register("durable@example.com")
+    h = _auth("durable@example.com")
+    pid = client.post("/api/products", json={"name": "Durable Polo"}, headers=h).json()["id"]
+    r = client.post("/api/documents/generate", json={"product_id": pid, "doc_type": "bom_excel"}, headers=h)
+    assert r.status_code == 200
+    did, title = r.json()["id"], r.json()["title"]
+
+    first = client.get(f"/api/documents/{did}/download", headers=h)
+    assert first.status_code == 200
+    size = len(first.content)
+
+    # Simulate ephemeral storage by removing any on-disk copy of this document.
+    from app.docs_service import OUTPUT_DIR
+    removed = 0
+    for path in glob.glob(os.path.join(OUTPUT_DIR, "*")):
+        if title.replace(".xlsx", "") in os.path.basename(path) or os.path.basename(path) == title:
+            try:
+                os.remove(path)
+                removed += 1
+            except OSError:
+                pass
+    assert removed >= 1, "expected a file on disk before simulating the wipe"
+
+    again = client.get(f"/api/documents/{did}/download", headers=h)
+    assert again.status_code == 200, again.text
+    # XLSX/PDF zip+PDF bytes are stable enough to sanity-check the payload shape
+    assert again.content[:2] == b"PK"
+    assert len(again.content) > 1000
+    assert again.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert title in again.headers.get("content-disposition", ""), "filename must survive the DB round-trip"
+
+    # a second read must be byte-identical (no partial/regenerated content)
+    third = client.get(f"/api/documents/{did}/download", headers=h)
+    assert third.content == again.content
+
+    dup = client.post(f"/api/documents/{did}/duplicate", headers=h)
+    assert dup.status_code == 201, dup.text
+    assert client.get(f"/api/documents/{dup.json()['id']}/download", headers=h).status_code == 200

@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text, JSON
+from sqlalchemy import (Column, Integer, String, Float, Boolean, DateTime, ForeignKey,
+                        Text, JSON, LargeBinary)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .database import Base
@@ -115,3 +116,20 @@ class Feedback(Base):
     status = Column(String, default="new")           # new, read, resolved
     created_at = Column(DateTime, server_default=func.now())
     user = relationship("User")
+
+
+class DocumentFile(Base):
+    """Durable copy of a generated file.
+
+    Serverless hosts (Vercel) have a read-only filesystem apart from /tmp, and /tmp is
+    per-instance and wiped between invocations. Keeping the bytes in the database means a
+    document the user generated is still downloadable later, with no extra service.
+    `documents.file_path` remains the fast path when a real disk/volume is available.
+    """
+    __tablename__ = "document_files"
+    id = Column(Integer, primary_key=True, index=True)
+    document_id = Column(Integer, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    content_type = Column(String, nullable=False)
+    size_bytes = Column(Integer, nullable=True)
+    data = Column(LargeBinary, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())

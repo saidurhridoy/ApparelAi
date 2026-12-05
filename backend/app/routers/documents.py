@@ -1,6 +1,6 @@
 import os
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -11,6 +11,42 @@ from ..docs_service import (OUTPUT_DIR, generate_techpack_pdf, generate_costing_
                             generate_bom_excel, generate_measurement_excel)
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
+
+CONTENT_TYPES = {
+    "pdf": "application/pdf",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
+def _persist_bytes(db: Session, doc: models.Document, path: str, ext: str) -> None:
+    """Store the generated file in the database.
+
+    Needed on serverless hosts where the filesystem is ephemeral: the disk copy is a
+    convenience, the database row is the durable record.
+    """
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return
+    db.add(models.DocumentFile(
+        document_id=doc.id,
+        content_type=CONTENT_TYPES.get(ext, "application/octet-stream"),
+        size_bytes=len(data),
+        data=data,
+    ))
+    db.commit()
+
+
+def _serve(db: Session, doc: models.Document):
+    """Serve from disk when present, otherwise from the database copy."""
+    if doc.file_path and os.path.exists(doc.file_path):
+        return FileResponse(doc.file_path, filename=doc.title)
+    stored = db.query(models.DocumentFile).filter(models.DocumentFile.document_id == doc.id).first()
+    if stored:
+        return Response(content=stored.data, media_type=stored.content_type,
+                        headers={"Content-Disposition": f'attachment; filename="{doc.title}"'})
+    raise HTTPException(404, "File content is no longer available — please regenerate the document.")
 
 ALLOWED_TYPES = {"techpack_pdf", "costing_excel", "bom_excel", "measurement_excel"}
 
@@ -129,6 +165,7 @@ def generate(payload: schemas.DocumentGenerateRequest, db: Session = Depends(get
                            details=f"{doc_type} for product {payload.product_id or '-'}"))
     db.commit()
     db.refresh(doc)
+    _persist_bytes(db, doc, path, ext)
     return {"id": doc.id, "title": doc.title, "doc_type": doc.doc_type,
             "download_url": f"/api/documents/{doc.id}/download"}
 
@@ -145,9 +182,7 @@ def download(doc_id: int, db: Session = Depends(get_db), current_user=Depends(ge
             allowed = bool(prod and prod.organization_id == current_user.organization_id)
         if not allowed:
             raise HTTPException(403, "Forbidden")
-    if not doc.file_path or not os.path.exists(doc.file_path):
-        raise HTTPException(404, "File not found on server")
-    return FileResponse(doc.file_path, filename=doc.title)
+    return _serve(db, doc)
 
 
 @router.post("/{doc_id}/duplicate", status_code=201)
@@ -157,12 +192,28 @@ def duplicate_doc(doc_id: int, db: Session = Depends(get_db), current_user=Depen
     doc = _visible_docs(db, current_user).filter(models.Document.id == doc_id).first()
     if not doc:
         raise HTTPException(404, "Document not found")
-    if not doc.file_path or not os.path.exists(doc.file_path):
-        raise HTTPException(404, "File not found on server")
-    base, ext = os.path.splitext(os.path.basename(doc.file_path))
+
+    base, ext = os.path.splitext(doc.title or "document.xlsx")
+    ext = ext or ".xlsx"
     new_name = f"{base}_copy{ext}"
+
+    source_bytes = None
+    if doc.file_path and os.path.exists(doc.file_path):
+        with open(doc.file_path, "rb") as fh:
+            source_bytes = fh.read()
+    else:
+        stored = db.query(models.DocumentFile).filter(models.DocumentFile.document_id == doc.id).first()
+        if not stored:
+            raise HTTPException(404, "File content is no longer available — please regenerate the document.")
+        source_bytes = stored.data
+
     new_path = os.path.join(OUTPUT_DIR, new_name)
-    shutil.copyfile(doc.file_path, new_path)
+    try:
+        with open(new_path, "wb") as fh:
+            fh.write(source_bytes)
+    except OSError:
+        new_path = None
+
     copy = models.Document(product_id=doc.product_id, owner_id=current_user.id,
                            doc_type=doc.doc_type, title=new_name, file_path=new_path)
     db.add(copy)
@@ -170,6 +221,13 @@ def duplicate_doc(doc_id: int, db: Session = Depends(get_db), current_user=Depen
                            details=f"Document {doc.id} -> copy"))
     db.commit()
     db.refresh(copy)
+    db.add(models.DocumentFile(
+        document_id=copy.id,
+        content_type=CONTENT_TYPES.get(ext.lstrip("."), "application/octet-stream"),
+        size_bytes=len(source_bytes),
+        data=source_bytes,
+    ))
+    db.commit()
     return {"id": copy.id, "title": copy.title, "doc_type": copy.doc_type,
             "download_url": f"/api/documents/{copy.id}/download"}
 
