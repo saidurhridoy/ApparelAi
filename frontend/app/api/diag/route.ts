@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
   const email = `smoke+${Math.random().toString(36).slice(2, 10)}@example.com`;
   let token = "";
   let productId: number | null = null;
+  let generatedDocId: number | null = null;
 
   async function call(path: string, init: RequestInit = {}) {
     const started = Date.now();
@@ -177,6 +178,57 @@ export async function GET(req: NextRequest) {
       steps.push({ step: "get_product", ok: res.status === 200, status: res.status, detail: `${ms}ms` });
     }
 
+    // 6. The starter tech pack - the first thing the editor loads.
+    {
+      const { res, text, ms } = await call(`/api/products/${productId}/techpack/template`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ garment_type: "polo", quantity: 1000, overwrite: false }),
+      });
+      const tp = safeJson(text);
+      steps.push({
+        step: "techpack_template",
+        ok: res.status === 200 && !!tp?.summary,
+        status: res.status,
+        detail: `${ms}ms ${tp?.cutting ? "cutting+sewing+materials" : text.slice(0, 160)}`,
+      });
+    }
+
+    // 7. Generate and download the PDF: the binary path through the proxy.
+    {
+      const { res, text, ms } = await call("/api/documents/generate", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ product_id: productId, doc_type: "techpack_pdf" }),
+      });
+      const doc = safeJson(text);
+      const docId = typeof doc?.id === "number" ? doc.id : null;
+      steps.push({
+        step: "generate_pdf",
+        ok: res.status === 200 || res.status === 201,
+        status: res.status,
+        detail: `${ms}ms id=${docId ?? "none"}`,
+      });
+
+      if (docId !== null) {
+        const started = Date.now();
+        const dl = await fetch(`${origin}/api/documents/${docId}/download`, {
+          headers: { authorization: `Bearer ${token}` },
+          cache: "no-store",
+          signal: AbortSignal.timeout(30_000),
+        });
+        const bytes = new Uint8Array(await dl.arrayBuffer());
+        const isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+        steps.push({
+          step: "download_pdf",
+          ok: dl.status === 200 && isPdf && bytes.byteLength > 2000,
+          status: dl.status,
+          detail: `${Date.now() - started}ms ${dl.headers.get("content-type")} ${bytes.byteLength}B pdf=${isPdf}`,
+        });
+        generatedDocId = docId;
+      }
+    }
+
     return json({ ok: steps.every((s) => s.ok), origin, email, steps });
   } catch (error: any) {
     return json({
@@ -191,6 +243,12 @@ export async function GET(req: NextRequest) {
     // inert without its password being known by anyone.
     if (productId !== null && token) {
       try {
+        if (generatedDocId !== null) {
+          await call(`/api/documents/${generatedDocId}`, {
+            method: "DELETE",
+            headers: { authorization: `Bearer ${token}` },
+          });
+        }
         await call(`/api/products/${productId}`, {
           method: "DELETE",
           headers: { authorization: `Bearer ${token}` },
