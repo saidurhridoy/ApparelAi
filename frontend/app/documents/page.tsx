@@ -5,7 +5,8 @@ import { api, downloadDocument } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 
 const LABELS: Record<string, string> = {
-  techpack_pdf: "Tech Pack PDF",
+  techpack_pdf: "Tech Pack PDF (full)",
+  techpack_excel: "Tech Pack (Excel)",
   costing_excel: "Costing sheet (Excel)",
   bom_excel: "BOM (Excel)",
   measurement_excel: "Measurement chart (Excel)",

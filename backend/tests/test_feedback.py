@@ -1,32 +1,8 @@
 """Feedback API: public submission, validation, honeypot, admin inbox, isolation."""
-import os
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
-os.environ.setdefault("RATE_LIMIT_REQUESTS", "100000")
-
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-
-from app.database import Base, get_db
-from app.main import app
 from app.routers import feedback as feedback_router
 
-engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base.metadata.create_all(bind=engine)
-
-
-def override_get_db():
-    db = TestingSession()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
-app.dependency_overrides[get_db] = override_get_db
-client = TestClient(app)
+# conftest.py owns the single in-memory DB and the DB dependency override.
+from tests.conftest import client, TestingSession  # noqa: F401
 
 
 def _reset_throttle():

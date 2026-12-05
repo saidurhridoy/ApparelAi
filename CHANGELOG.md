@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.2.0] — Completed technical pack
+
+### Added
+- **Structured tech pack on the product** (`products.techpack`): style summary, size matrix,
+  colourways, cutting plan, sewing operation bulletin, finishing/packing, quality plan and
+  the production material requirement — editable in the app at `/techpack?id=…`.
+- **Cutting section**: marker length/efficiency, plies per lay, lays, spreading method,
+  relaxation, bundling, fusing, and a per-lay operation list with control points.
+  Cutting time is converted to a per-garment figure (lay minutes ÷ pieces per lay).
+- **Sewing operation bulletin**: each operation with machine, ISO 4915 stitch class, SPI,
+  seam allowance, thread ticket and SAM, plus total SAM, operators, line efficiency,
+  pcs/hour, pcs/day and the line hours the order needs.
+- **Production material requirement**: fabric, trims, thread, labels and packing with
+  qty/garment, wastage %, *gross order quantity*, unit price, cost per pc and cost for the
+  order, subtotalled by category.
+- **Starter templates** for polo, t-shirt, woven shirt and trouser (9 cutting ops,
+  10–22 sewing ops, 5 finishing ops, 10–16 material lines), explicitly labelled as editable
+  industry-typical values, never as a buyer standard. Loading over an existing pack needs
+  `overwrite: true`.
+- **Exports**: full 10-section `techpack_pdf` (with approval/sign-off block) and a
+  7-sheet `techpack_excel` workbook.
+
+### Fixed
+- Test suite was order-dependent: each module built its own in-memory DB while overriding
+  the shared FastAPI dependency, so the last-imported module served every test. All modules
+  now share `backend/tests/conftest.py` (42 tests, deterministic).
+
 ## [0.1.0] — MVP
 
 ### Added

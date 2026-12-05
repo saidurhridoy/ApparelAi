@@ -49,7 +49,21 @@ class ProductOut(BaseModel):
     owner_id: int
     organization_id: Optional[int]
     ai_analysis: Optional[Dict[str, Any]]
+    techpack: Optional[Dict[str, Any]] = None
     model_config = ConfigDict(from_attributes=True)
+
+
+# --- Tech pack ---------------------------------------------------------------
+class TechpackSave(BaseModel):
+    """Full structured tech pack. Free-form on purpose: the renderers read known
+    keys and pass anything else through, so a factory can add its own fields."""
+    techpack: Dict[str, Any]
+
+
+class TechpackTemplateRequest(BaseModel):
+    garment_type: Optional[str] = "polo"
+    quantity: int = 1000
+    overwrite: bool = False
 
 class MeasurementCreate(BaseModel):
     point_of_measure: str
@@ -119,7 +133,7 @@ class CostingRequest(BaseModel):
 
 class DocumentGenerateRequest(BaseModel):
     product_id: Optional[int] = None
-    doc_type: str  # techpack_pdf, costing_excel, bom_excel, measurement_excel
+    doc_type: str  # techpack_pdf, techpack_excel, costing_excel, bom_excel, measurement_excel
     # Raw (unsaved) calculator inputs. The server re-runs the deterministic engine on
     # them so a document can never contain figures the engine did not produce.
     costing: Optional[CostingRequest] = None

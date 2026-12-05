@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, downloadDocument } from "@/lib/api";
+import { TechPackEditor } from "@/components/TechPackEditor";
 
 const POM = ["Chest", "Body Length", "Shoulder", "Sleeve Length", "Neck Width", "Cuff", "Waist", "Hip", "Inseam", "Thigh", "Bottom Opening"];
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -186,11 +187,16 @@ export default function TechPack() {
         </section>
       </div>
 
+      <div className="mt-5">
+        <TechPackEditor productId={id} />
+      </div>
+
       <section className="bg-white p-5 rounded-lg border shadow-sm mt-5">
         <h2 className="font-semibold">4 · Export documents</h2>
         <p className="text-xs text-slate-500 mt-1">Generated files are saved to your document library and downloaded immediately.</p>
         <div className="flex flex-wrap gap-2 mt-3">
           <button onClick={() => genDoc("techpack_pdf")} disabled={busy} className="px-3 py-2 bg-teal-700 text-white rounded text-sm disabled:opacity-60">Tech Pack PDF</button>
+          <button onClick={() => genDoc("techpack_excel")} disabled={busy} className="px-3 py-2 border rounded text-sm disabled:opacity-60">Tech Pack Excel</button>
           <button onClick={() => genDoc("bom_excel")} disabled={busy} className="px-3 py-2 border rounded text-sm disabled:opacity-60">BOM Excel</button>
           <button onClick={() => genDoc("measurement_excel")} disabled={busy} className="px-3 py-2 border rounded text-sm disabled:opacity-60">Measurement Excel</button>
           <Link href={`/calculators/fabric?product=${id}`} className="px-3 py-2 border rounded text-sm">Fabric consumption</Link>

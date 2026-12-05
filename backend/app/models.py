@@ -43,6 +43,7 @@ class Product(Base):
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
     owner = relationship("User", back_populates="products")
     organization = relationship("Organization", back_populates="products")
+    techpack = Column(JSON, nullable=True)  # structured tech pack: cutting, sewing, materials
     measurements = relationship("Measurement", back_populates="product", cascade="all, delete-orphan")
     bom_items = relationship("BOMItem", back_populates="product", cascade="all, delete-orphan")
     documents = relationship("Document", back_populates="product", cascade="all, delete-orphan")

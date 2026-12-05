@@ -8,7 +8,8 @@ from .. import models, schemas
 from ..auth import get_current_user
 from ..calculators import calculate_fabric_consumption, calculate_costing
 from ..docs_service import (OUTPUT_DIR, generate_techpack_pdf, generate_costing_excel,
-                            generate_bom_excel, generate_measurement_excel)
+                            generate_bom_excel, generate_measurement_excel,
+                            generate_techpack_doc_pdf, generate_techpack_workbook)
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -48,7 +49,8 @@ def _serve(db: Session, doc: models.Document):
                         headers={"Content-Disposition": f'attachment; filename="{doc.title}"'})
     raise HTTPException(404, "File content is no longer available — please regenerate the document.")
 
-ALLOWED_TYPES = {"techpack_pdf", "costing_excel", "bom_excel", "measurement_excel"}
+ALLOWED_TYPES = {"techpack_pdf", "techpack_excel", "costing_excel", "bom_excel",
+                 "measurement_excel"}
 
 # Guardrails so a user cannot request an arbitrarily large export/report.
 MAX_FILENAME_LEN = 80
@@ -101,7 +103,7 @@ def generate(payload: schemas.DocumentGenerateRequest, db: Session = Depends(get
         raise HTTPException(400, f"Unknown doc_type. Allowed: {', '.join(sorted(ALLOWED_TYPES))}")
 
     product = _get_product_scoped(db, current_user, payload.product_id) if payload.product_id else None
-    needs_product = doc_type in {"techpack_pdf", "bom_excel", "measurement_excel"}
+    needs_product = doc_type in {"techpack_pdf", "techpack_excel", "bom_excel", "measurement_excel"}
     if needs_product and not product:
         raise HTTPException(400, "product_id is required for this document type")
 
@@ -142,9 +144,22 @@ def generate(payload: schemas.DocumentGenerateRequest, db: Session = Depends(get
 
     try:
         if doc_type == "techpack_pdf":
-            generate_techpack_pdf(product_dict, measurements, bom, path,
-                                  ai_analysis=product.ai_analysis,
-                                  fabric=fabric_result, costing=costing_result)
+            # The structured pack (cutting + sewing + materials) is the real
+            # document. Products created before the pack existed fall back to the
+            # older summary PDF rather than exporting an empty shell.
+            if product.techpack:
+                generate_techpack_doc_pdf(product_dict, measurements, bom, product.techpack, path,
+                                          ai_analysis=product.ai_analysis,
+                                          fabric=fabric_result, costing=costing_result)
+            else:
+                generate_techpack_pdf(product_dict, measurements, bom, path,
+                                      ai_analysis=product.ai_analysis,
+                                      fabric=fabric_result, costing=costing_result)
+        elif doc_type == "techpack_excel":
+            if not product.techpack:
+                raise HTTPException(400, "This product has no tech pack yet - load the starter "
+                                         "template on the tech pack page first.")
+            generate_techpack_workbook(product_dict, measurements, product.techpack, path)
         elif doc_type == "costing_excel":
             if not costing_result:
                 raise HTTPException(400, "Costing inputs are required to generate a costing sheet")

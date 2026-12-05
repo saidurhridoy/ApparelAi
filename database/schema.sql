@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS products (
   owner_id INTEGER NOT NULL REFERENCES users(id),
   organization_id INTEGER REFERENCES organizations(id),
   ai_analysis JSONB,
+  techpack JSONB,  -- structured cutting / sewing / materials pack
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()
 );

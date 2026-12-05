@@ -93,11 +93,18 @@ Response adds `fob_per_piece`, `fob_per_piece_bdt`, `fob_per_piece_usd`,
 |---|---|---|
 | GET | `/api/documents` | visible to user/org |
 | POST | `/api/documents/generate` | `{product_id?, doc_type, costing?, fabric?}`; raw inputs are re-run server-side |
+| GET | `/api/products/{id}/techpack` | structured pack + computed material plan and production summary |
+| PUT | `/api/products/{id}/techpack` | save the full pack (`{techpack: {...}}`) |
+| POST | `/api/products/{id}/techpack/template` | seed a complete starter pack (`{garment_type, quantity, overwrite?}`); 409 if one exists |
+| GET | `/api/products/{id}/techpack/material-plan?quantity=` | gross material requirement for a given order quantity |
 | GET | `/api/documents/{id}/download` | file stream, auth required |
 | POST | `/api/documents/{id}/duplicate` | save-as copy |
 | DELETE | `/api/documents/{id}` | owner only |
 
-`doc_type`: `techpack_pdf` | `bom_excel` | `measurement_excel` | `costing_excel`.
+`doc_type`: `techpack_pdf` | `techpack_excel` | `bom_excel` | `measurement_excel` | `costing_excel`.
+`techpack_pdf` renders the full pack (10 sections incl. cutting, sewing bulletin, material
+requirement and sign-off); `techpack_excel` returns the same pack as a 7-sheet workbook and
+requires the product to have a saved pack (`400` otherwise).
 `costing_excel` requires a `costing` object; `bom_excel`/`measurement_excel` require
 `product_id`; `techpack_pdf` accepts optional `fabric` and `costing` blocks to embed.
 

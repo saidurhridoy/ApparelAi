@@ -38,10 +38,44 @@ Deterministic engine. Inputs are entered in BDT or USD; both currencies are retu
 
 `cm_cost` (direct CM) overrides cutting + sewing when greater than zero.
 
+## Module 3b — Technical pack (cutting, sewing, materials)
+The pack is stored on the product (`products.techpack`, JSON) and is the source of both the
+PDF and the Excel export. Sections:
+
+| # | Section | Carries |
+|---|---|---|
+| 1 | Style summary | style no., buyer, season, factory, order qty, ship date, fabric, gsm, wash, packing |
+| 2 | Production at a glance | SAM/pc, operators, efficiency, pcs/hour, pcs/day, line hours, material cost/pc |
+| 3 | Size matrix & colourways | per-size quantities (these drive the order total), colour codes |
+| 4 | Measurement chart | graded by size from the saved measurements, tolerance column |
+| 5 | Cutting plan | fabric width, marker length + efficiency, plies/lay, lays, spreading, relaxation, bundling, fusing, per-lay operation list with control points |
+| 6 | Sewing operation bulletin | every operation: machine, ISO 4915 stitch class, SPI, seam allowance, thread ticket, SAM, remarks; total SAM, target output |
+| 7 | Finishing & packing | press/fold/bag/metal-detect operations, poly bag, carton, pcs per carton, shipping marks |
+| 8 | Quality plan | inline + final AQL, critical defects, control points |
+| 9 | Production material requirement | fabric, trims, thread, labels and packing with qty/pc, wastage %, **gross order quantity**, unit price, cost per pc and for the order, subtotal by category |
+| 10 | Approval & sign-off | merch / technical / production / buyer signature block |
+
+Key formulas (recomputed on every read, so a document can never carry stale totals):
+
+```
+order qty      = sum of the size matrix (falls back to the header quantity)
+gross quantity = qty per garment × order qty × (1 + wastage %)
+total SAM/pc   = (sum of cutting lay minutes ÷ pcs per lay) + sewing SAM + finishing minutes
+pcs per hour   = 60 ÷ sewing SAM × operators × line efficiency %
+line hours     = order qty ÷ pcs per hour
+```
+
+`POST /api/products/{id}/techpack/template` seeds a complete starter pack for `polo`,
+`tshirt`, `shirt` or `trouser` (9 cutting ops, 10–22 sewing ops, 5 finishing ops, 10–16
+material lines). Templates are industry-typical editable values, and the document says so.
+Reloading a template over an existing pack requires `overwrite: true` so edits are never
+lost silently.
+
 ## Module 4 — Document Generator
 | Type | Format | Content |
 |---|---|---|
-| `techpack_pdf` | PDF | Cover data, measurements, BOM, optional fabric + costing |
+| `techpack_pdf` | PDF | **Full technical pack** (see Module 3b), optional fabric + costing |
+| `techpack_excel` | XLSX | Same pack as a 7-sheet workbook: summary, measurements, cutting, sewing, finishing, materials, quality |
 | `bom_excel` | XLSX | BOM table |
 | `measurement_excel` | XLSX | Measurement chart |
 | `costing_excel` | XLSX | Cost lines, subtotal, FOB, formulas, fabric sheets |

@@ -214,3 +214,82 @@ def revise_product(product_id: int, db: Session = Depends(get_db), current_user 
     db.add(models.AuditLog(user_id=current_user.id, action="revise_product", details=f"Product {p.id} -> revision {p.revision}"))
     db.commit(); db.refresh(p)
     return p
+
+
+# --------------------------------------------------------------------- tech pack
+# The structured tech pack lives on the product so cutting, sewing and material
+# planning survive a page reload and land in the exported PDF / Excel.
+
+from .. import techpack_service
+
+
+def _techpack_payload(product):
+    spec = techpack_service.normalise(product.techpack)
+    qty = techpack_service.total_pieces(spec)
+    return {
+        "product_id": product.id,
+        "name": product.name,
+        "garment_type": product.garment_type,
+        "revision": product.revision,
+        "techpack": spec,
+        "quantity": qty,
+        "materials": techpack_service.material_plan(spec, qty),
+        "production": techpack_service.production_summary(spec, qty),
+    }
+
+
+@router.get("/{product_id}/techpack")
+def get_techpack(product_id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    p = _scope(db, current_user).filter(models.Product.id == product_id).first()
+    if not p:
+        raise HTTPException(404, "Product not found")
+    return _techpack_payload(p)
+
+
+@router.put("/{product_id}/techpack")
+def save_techpack(product_id: int, payload: schemas.TechpackSave, db: Session = Depends(get_db),
+                  current_user=Depends(get_current_user)):
+    p = _scope(db, current_user).filter(models.Product.id == product_id).first()
+    if not p:
+        raise HTTPException(404, "Product not found")
+    spec = techpack_service.normalise(payload.techpack)
+    p.techpack = spec
+    db.add(models.AuditLog(user_id=current_user.id, action="save_techpack",
+                           details=f"Product {p.id}: {len(spec.get('materials') or [])} materials"))
+    db.commit(); db.refresh(p)
+    return _techpack_payload(p)
+
+
+@router.post("/{product_id}/techpack/template")
+def load_template(product_id: int, payload: schemas.TechpackTemplateRequest = None,
+                  db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """Seed a complete starter pack (cutting, sewing, materials) for the garment type."""
+    p = _scope(db, current_user).filter(models.Product.id == product_id).first()
+    if not p:
+        raise HTTPException(404, "Product not found")
+    if p.techpack and not (payload and payload.overwrite):
+        raise HTTPException(409, "This product already has a tech pack. Send overwrite=true to replace it.")
+
+    qty = (payload.quantity if payload else None) or 1000
+    spec = techpack_service.template(p.garment_type or (payload.garment_type if payload else None), qty)
+    if p.techpack:
+        # keep counters the user may have edited (revision notes etc.)
+        spec["previous_revision"] = p.techpack.get("summary", {}).get("style_no")
+    if not p.garment_type and spec.get("template_garment_type"):
+        p.garment_type = spec["template_garment_type"]
+    p.techpack = spec
+    db.add(models.AuditLog(user_id=current_user.id, action="load_techpack_template",
+                           details=f"Product {p.id}: template {spec.get('template_garment_type')}"))
+    db.commit(); db.refresh(p)
+    return _techpack_payload(p)
+
+
+@router.get("/{product_id}/techpack/material-plan")
+def material_plan(product_id: int, quantity: int = None, db: Session = Depends(get_db),
+                  current_user=Depends(get_current_user)):
+    """Gross material requirement for the order (per-piece x qty x wastage)."""
+    p = _scope(db, current_user).filter(models.Product.id == product_id).first()
+    if not p:
+        raise HTTPException(404, "Product not found")
+    spec = techpack_service.normalise(p.techpack)
+    return techpack_service.material_plan(spec, quantity or techpack_service.total_pieces(spec))
