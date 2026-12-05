@@ -113,5 +113,17 @@ Response adds `fob_per_piece`, `fob_per_piece_bdt`, `fob_per_piece_usd`,
 | GET | `/api/admin/stats` · `/users` · `/audit` · `/organizations` | super_admin |
 | PUT | `/api/admin/users/{id}/role` · `/active` | super_admin |
 
+## Feedback (public)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/feedback` | **no auth required.** `{message(3-2000), category?, rating?(1-5), name?, contact?, page?, website?(honeypot)}` → 201 `{ok, id, message}` |
+| GET | `/api/feedback/mine` | signed-in user's own submissions |
+| GET | `/api/admin/feedback?status=` | super_admin inbox |
+| GET | `/api/admin/feedback/summary` | totals, unread, per-category counts, average rating |
+| PUT | `/api/admin/feedback/{id}/status` | `{status: new\|read\|resolved}` |
+
+Throttle: 5 submissions per IP per 10 minutes. `category` must be one of
+`general, bug, idea, pricing, complaint, praise`.
+
 ## Health
 `GET /health` and `GET /api/health` → `{"status":"ok","service":"ai-merchandiser-bd","ai_mode":"development"|"openai"}`

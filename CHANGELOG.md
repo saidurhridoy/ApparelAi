@@ -32,6 +32,13 @@
 - **Tests**: 23 pytest cases covering formulas, API flows, AI development-mode guarantees,
   organisation isolation, plan handling and admin guards.
 
+### Added (post-MVP increment)
+- **Instant feedback**: public `POST /api/feedback` (no account needed), floating widget on
+  every screen with category chips, 1–5 rating and optional contact; honeypot + per-IP
+  throttle; admin inbox at `/admin/feedback` with summary counts and status flow.
+- **FOB always shown in `$`** with a BDT reference line; costing inputs can still be typed
+  in USD or BDT.
+
 ### Known limitations
 - AI runs in development mode without `OPENAI_API_KEY`.
 - Bangla UI strings not yet translated (locale field and selector exist).

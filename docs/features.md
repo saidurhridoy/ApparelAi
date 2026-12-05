@@ -68,3 +68,24 @@ No prices are displayed and no payment is taken. `GET /api/users/plans` returns
 workspace capacity (users, products, organisation features); selecting one is recorded on
 the account and changes nothing commercially. Paid billing is intentionally not
 implemented — see issue #3.
+
+## Feedback (instant, public)
+A floating **Feedback** button is present on every screen. Anyone — signed in or not — can send
+a message in a few seconds.
+
+* `POST /api/feedback` — public. Fields: `message` (3–2000 chars, required), `category`
+  (`general | bug | idea | pricing | complaint | praise`), `rating` (1–5, optional),
+  `name` and `contact` (optional), `page` (auto-filled with the current route).
+* When the sender is signed in, their `user_id` is attached automatically; an optional
+  email is only stored if they type one, so we can reply.
+* Anti-spam: honeypot field (silently discarded), 5 submissions per IP per 10 minutes on
+  top of the global limiter, hard length caps.
+* Privacy: no IP storage, no tracking, no cookies — only the text the sender wrote.
+* `GET /api/feedback/mine` — a signed-in user's own past messages.
+* Admin: `GET /api/admin/feedback`, `/summary`, `PUT /api/admin/feedback/{id}/status`
+  (`new → read → resolved`) at `/admin/feedback`, with counts and average rating.
+
+## Currency presentation
+Costing accepts inputs in USD or BDT, but **FOB is always quoted in `$`** as the headline
+figure (order total also in USD), with a BDT reference line beneath for local
+sanity-checking. All cost-line tables show the currency the user typed.

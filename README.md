@@ -56,6 +56,7 @@ admin dashboard, 404 and error boundaries. Responsive down to 360 px.
 | Plans & pricing screens | ✅ working; every tier shows **Free**, no payment path exists |
 | Admin dashboard (stats, roles, deactivate, audit) | ✅ working (super_admin) |
 | Rate limiting | ✅ basic in-memory per-IP limiter |
+| Instant feedback (public, no account) | ✅ floating widget + admin inbox |
 | Bangla UI | ⚠️ `locale` field + language selector; BN strings not yet translated |
 | Public deployment | ❌ not done (needs your hosting approval) |
 | Payment gateway | ❌ not done (needs credentials + business authorisation) |
@@ -165,6 +166,8 @@ FOB      = subtotal × (1+commercial%) × (1+wastage%) × (1+profit%)
 per piece = FOB / quantity          BDT ⇄ USD via exchange_rate_bdt_per_usd
 ```
 `cm_cost` (direct CM) overrides cutting + sewing when greater than zero.
+FOB is always presented in **USD ($)** — the industry quoting currency — with a BDT
+reference line for local checking.
 
 ## API
 
@@ -182,6 +185,8 @@ GET  /api/documents/{id}/download   POST /api/documents/{id}/duplicate   DELETE 
 GET|PUT /api/users/me    GET /api/users/plans   GET|POST /api/users/subscription/…
 GET /api/users/organization | organization/members
 GET /api/admin/stats | users | audit | organizations   PUT /api/admin/users/{id}/role | active
+POST /api/feedback   GET /api/feedback/mine
+GET /api/admin/feedback | feedback/summary   PUT /api/admin/feedback/{id}/status
 GET /health
 ```
 
@@ -220,6 +225,11 @@ See [`docs/deployment.md`](docs/deployment.md) — Render/Railway (backend) + Ve
 See [`docs/roadmap.md`](docs/roadmap.md). Next: approval to deploy, Bangla translations,
 payment gateway (SSLCommerz/bKash), object storage for documents, Alembic migrations,
 httpOnly-cookie auth + CSRF, email verification and password reset.
+
+## Feedback
+A floating **Feedback** button on every screen lets anyone (no account required) send a
+message, a bug report, an idea or a rating instantly. It goes to the maintainer's inbox at
+`/admin/feedback`. Privacy: no tracking, no cookies, no IP storage — only the text sent.
 
 ## Honesty & limitations
 

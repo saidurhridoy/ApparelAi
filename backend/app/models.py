@@ -95,3 +95,23 @@ class AuditLog(Base):
     action = Column(String, nullable=False)
     details = Column(Text, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
+
+
+class Feedback(Base):
+    """Instant, no-login-required feedback. Deliberately minimal PII.
+
+    `user_id` is set when the sender happens to be signed in; `contact` is only
+    stored if the sender chooses to leave an email so we can reply.
+    """
+    __tablename__ = "feedback"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    name = Column(String, nullable=True)
+    contact = Column(String, nullable=True)          # optional email for a reply
+    category = Column(String, default="general")     # general, bug, idea, pricing, complaint, praise
+    rating = Column(Integer, nullable=True)          # 1..5, optional
+    message = Column(Text, nullable=False)
+    page = Column(String, nullable=True)             # which screen they were on
+    status = Column(String, default="new")           # new, read, resolved
+    created_at = Column(DateTime, server_default=func.now())
+    user = relationship("User")

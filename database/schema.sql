@@ -70,3 +70,19 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   details TEXT,
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Instant feedback (no account required)
+CREATE TABLE IF NOT EXISTS feedback (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id),
+  name VARCHAR,
+  contact VARCHAR,
+  category VARCHAR DEFAULT 'general',
+  rating INTEGER CHECK (rating IS NULL OR (rating >= 1 AND rating <= 5)),
+  message TEXT NOT NULL,
+  page VARCHAR,
+  status VARCHAR DEFAULT 'new',
+  created_at TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status);
+CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at DESC);

@@ -3,6 +3,7 @@ import Link from "next/link";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
 import Navbar from "@/components/Navbar";
+import FeedbackWidget from "@/components/FeedbackWidget";
 
 export const metadata: Metadata = {
   title: { default: "AI Merchandiser BD", template: "%s · AI Merchandiser BD" },
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <Navbar />
           <main className="flex-1">{children}</main>
+          <FeedbackWidget />
           <footer className="border-t bg-white">
             <div className="max-w-7xl mx-auto px-4 py-6 text-xs text-slate-500 flex flex-wrap gap-x-6 gap-y-2 justify-between">
               <span>© {new Date().getFullYear()} AI Merchandiser BD · Built for the Bangladesh garment industry</span>

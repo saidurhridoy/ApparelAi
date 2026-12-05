@@ -34,6 +34,9 @@ export default function Admin() {
     <div className="max-w-6xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold">Admin Dashboard</h1>
       <p className="text-sm text-slate-600">Platform-wide monitoring, user administration and audit trail.</p>
+      <div className="mt-3 flex flex-wrap gap-2 text-sm">
+        <Link href="/admin/feedback" className="px-3 py-1.5 bg-teal-700 text-white rounded">Feedback inbox →</Link>
+      </div>
       {err && <p className="text-sm text-red-600 mt-3">{err}</p>}
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">

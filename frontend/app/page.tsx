@@ -93,6 +93,28 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="border-t bg-teal-50/60">
+        <div className="max-w-7xl mx-auto px-4 py-12 grid md:grid-cols-2 gap-8 items-center">
+          <div>
+            <h2 className="text-xl font-bold">Have an idea, found a bug, or want a feature?</h2>
+            <p className="text-sm text-slate-600 mt-2">
+              Tell us right now — no account, no email chain. Use the <strong>Feedback</strong> button in the
+              corner of any screen; it goes straight to the maintainer. Signed-in users get a reply by email if
+              they leave one.
+            </p>
+          </div>
+          <div className="text-sm text-slate-600 md:border-l md:pl-8">
+            <p className="font-medium text-slate-900">What we read most carefully</p>
+            <ul className="mt-2 space-y-1">
+              <li>• A consumption figure that differs from your actual marker</li>
+              <li>• A costing input you need that we do not have</li>
+              <li>• A garment type or sizing table you use daily</li>
+              <li>• Anything that felt slow, confusing or broken</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <section className="max-w-7xl mx-auto px-4 py-16 text-center">
         <h2 className="text-2xl font-bold">Ready to replace your fabric spreadsheets?</h2>
         <p className="text-sm text-slate-600 mt-2">All plans are free — no payment is taken anywhere in the app.</p>

@@ -52,7 +52,9 @@ export default function CostingCalc() {
     try { setResult(await api("/api/calculators/costing", { method: "POST", body: JSON.stringify(f) })); }
     catch (e: any) { setErr(String(e.message)); } finally { setBusy(false); }
   };
-  const sym = f.currency === "BDT" ? "৳" : "$";
+  // $ is the headline FOB figure for this industry; the BDT equivalent is shown
+  // underneath as a reference conversion so a local team can sanity-check it.
+  const usdPerPiece = result ? result.fob_per_piece_usd : 0;
   const lines = result ? [
     ["Fabric", result.fabric_total, result.fabric_basis],
     ["Trims & accessories", result.trims_total, ""],
@@ -70,10 +72,11 @@ export default function CostingCalc() {
       <p className="text-sm text-slate-600">Deterministic engine — every figure traceable to a formula, in BDT and USD.</p>
       <div className="grid lg:grid-cols-5 gap-6 mt-5">
         <form onSubmit={calc} className="lg:col-span-3 bg-white p-5 rounded-lg border shadow-sm text-sm grid sm:grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 sm:col-span-2">Currency of input
+          <label className="flex flex-col gap-1 sm:col-span-2">Currency you are typing costs in
             <select className="border p-2 rounded" value={f.currency} onChange={e => set("currency", e.target.value)}>
-              <option value="USD">USD</option><option value="BDT">BDT</option>
+              <option value="USD">USD ($)</option><option value="BDT">BDT (৳)</option>
             </select>
+            <span className="text-[11px] text-slate-500">FOB is always reported in $. Switch to BDT if your rates are in taka — the USD figure is converted.</span>
           </label>
           {FIELDS.map(n => (
             <label key={n.k} className="flex flex-col gap-1">{n.label}
@@ -88,13 +91,19 @@ export default function CostingCalc() {
           {!result && <div className="bg-white p-5 rounded-lg border text-sm text-slate-500">Enter costs and press calculate. Results appear here with a full breakdown.</div>}
           {result && (<>
             <div className="bg-teal-700 text-white p-5 rounded-lg">
-              <div className="text-xs uppercase tracking-wide opacity-80">Estimated FOB per piece</div>
-              <div className="text-3xl font-bold mt-1">{sym}{result.fob_per_piece.toFixed(2)}</div>
-              <div className="text-sm mt-2 opacity-90">৳{result.fob_per_piece_bdt.toFixed(2)} · ${result.fob_per_piece_usd.toFixed(4)}</div>
-              <div className="text-sm mt-1 opacity-90">Order FOB total: ৳{result.fob_total_bdt.toLocaleString()} / ${result.fob_total_usd.toLocaleString()}</div>
+              <div className="text-xs uppercase tracking-wide opacity-80">Estimated FOB price per piece</div>
+              <div className="text-3xl font-bold mt-1">${usdPerPiece.toFixed(2)}</div>
+              <div className="text-xs mt-1 opacity-75">USD · per piece</div>
+              <div className="mt-3 border-t border-white/20 pt-2 text-sm opacity-90">
+                Order FOB total: <strong>${result.fob_total_usd.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
+              </div>
+              <div className="text-xs mt-1 opacity-75">
+                BDT reference: ৳{result.fob_per_piece_bdt.toFixed(2)}/pc · ৳{result.fob_total_bdt.toLocaleString(undefined, { maximumFractionDigits: 0 })} total
+              </div>
             </div>
             <div className="bg-white p-4 rounded-lg border text-sm">
               <h3 className="font-semibold mb-2">Cost breakdown ({result.currency})</h3>
+              <p className="text-[11px] text-slate-500 -mt-1 mb-1">Entered in {f.currency}; FOB is quoted in USD.</p>
               <table className="w-full">
                 <tbody>{lines.map(([l, v]: any) => (<tr key={l} className="border-t"><td className="py-1.5">{l}</td><td className="text-right tabular-nums">{Number(v).toFixed(2)}</td></tr>))}</tbody>
               </table>
