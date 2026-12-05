@@ -57,7 +57,8 @@ def test_login_wrong_password_rejected():
 
 def test_protected_requires_token():
     assert client.get("/api/products").status_code == 401
-    assert client.post("/api/calculators/fabric", json={}).status_code == 401
+    assert client.get("/api/documents").status_code == 401
+    assert client.get("/api/admin/stats").status_code == 401
 
 
 def test_product_lifecycle_with_documents():
@@ -221,3 +222,24 @@ def test_document_survives_missing_disk_file():
     dup = client.post(f"/api/documents/{did}/duplicate", headers=h)
     assert dup.status_code == 201, dup.text
     assert client.get(f"/api/documents/{dup.json()['id']}/download", headers=h).status_code == 200
+
+
+def test_calculators_are_public():
+    """A visitor must be able to check consumption and FOB without an account."""
+    fabric = client.post("/api/calculators/fabric", json={
+        "garment_type": "polo", "workflow": "knit", "gsm": 200, "fabric_width_cm": 150,
+        "size_breakdown": [{"size": "M", "quantity": 1000}],
+        "marker_efficiency_pct": 85, "wastage_pct": 3, "body_length_cm": 70,
+        "chest_width_cm": 50, "sleeve_length_cm": 20, "sleeve_width_cm": 18,
+    })
+    assert fabric.status_code == 200, fabric.text
+    assert fabric.json()["required_kg"] > 0
+
+    costing = client.post("/api/calculators/costing", json={
+        "fabric_cost_per_kg": 3.2, "fabric_kg": 0.35, "cm_cost": 1.1, "quantity": 1000,
+    })
+    assert costing.status_code == 200, costing.text
+
+    # Private data stays private.
+    assert client.get("/api/products").status_code == 401
+    assert client.get("/api/documents").status_code == 401

@@ -1,12 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException
 from .. import schemas
 from ..calculators import calculate_fabric_consumption, calculate_costing
-from ..auth import get_current_user
+from ..auth import get_optional_user
 
+# Public on purpose: a merchandiser should be able to check a consumption or FOB
+# figure without creating an account. Nothing is stored, and the inputs are the only
+# thing the deterministic engine sees.
 router = APIRouter(prefix="/api/calculators", tags=["calculators"])
 
 @router.post("/fabric")
-def fabric(payload: schemas.FabricCalcRequest, current_user = Depends(get_current_user)):
+def fabric(payload: schemas.FabricCalcRequest, current_user = Depends(get_optional_user)):
     try:
         result = calculate_fabric_consumption(
             garment_type=payload.garment_type, workflow=payload.workflow, gsm=payload.gsm,
@@ -21,7 +24,7 @@ def fabric(payload: schemas.FabricCalcRequest, current_user = Depends(get_curren
         raise HTTPException(400, str(e))
 
 @router.post("/costing")
-def costing(payload: schemas.CostingRequest, current_user = Depends(get_current_user)):
+def costing(payload: schemas.CostingRequest, current_user = Depends(get_optional_user)):
     try:
         result = calculate_costing(**payload.model_dump())
         return result

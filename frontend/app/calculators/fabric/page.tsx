@@ -73,7 +73,12 @@ export default function FabricCalc() {
         method: "POST",
         body: JSON.stringify({ ...f, size_breakdown: breakdown }),
       }));
-    } catch (e: any) { setResult(null); setErr(String(e.message)); } finally { setBusy(false); }
+    } catch (e: any) {
+      setResult(null);
+      setErr(e?.status === 401
+        ? "Sign in to run the calculation on your own account — it takes a few seconds and stays free."
+        : String(e.message));
+    } finally { setBusy(false); }
   };
 
   const exportPdf = async () => {
@@ -96,6 +101,9 @@ export default function FabricCalc() {
     <div className="max-w-6xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold">Fabric Consumption Calculator</h1>
       <p className="text-sm text-slate-600">Knit weight method and woven marker-length method — every input and formula is shown.</p>
+      <p className="mt-2 text-xs text-slate-500">
+        Free to use, no account needed. Sign in only if you want to save the result to a product or export a document.
+      </p>
       {prefill && <p className="mt-2 text-xs bg-teal-50 border border-teal-200 text-teal-900 rounded p-2">{prefill}</p>}
 
       <div className="grid lg:grid-cols-5 gap-5 mt-5">
@@ -148,7 +156,17 @@ export default function FabricCalc() {
         </form>
 
         <div className="lg:col-span-2 space-y-4">
-          {err && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-3 break-words">{err}</p>}
+          {err && (
+            <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-3 break-words">
+              {err}
+              {err.includes("Sign in") && (
+                <div className="mt-2 flex gap-3 text-xs">
+                  <a href="/login" className="font-semibold underline">Log in</a>
+                  <a href="/register" className="font-semibold underline">Create a free account</a>
+                </div>
+              )}
+            </div>
+          )}
           {!result && <div className="bg-white p-5 rounded-lg border text-sm text-slate-500">Results appear here: net fabric, required fabric after marker efficiency and wastage, and yards / lbs.</div>}
           {result && (<>
             <div className="bg-teal-700 text-white p-5 rounded-lg">

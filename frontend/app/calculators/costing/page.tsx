@@ -50,7 +50,11 @@ export default function CostingCalc() {
   const calc = async (e?: any) => {
     e?.preventDefault(); setErr(""); setBusy(true);
     try { setResult(await api("/api/calculators/costing", { method: "POST", body: JSON.stringify(f) })); }
-    catch (e: any) { setErr(String(e.message)); } finally { setBusy(false); }
+    catch (e: any) {
+      setErr(e?.status === 401
+        ? "Sign in to run the calculation on your own account — it takes a few seconds and stays free."
+        : String(e.message));
+    } finally { setBusy(false); }
   };
   // $ is the headline FOB figure for this industry; the BDT equivalent is shown
   // underneath as a reference conversion so a local team can sanity-check it.
@@ -70,6 +74,9 @@ export default function CostingCalc() {
     <div className="max-w-6xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold">Garment Costing & FOB Calculator</h1>
       <p className="text-sm text-slate-600">Deterministic engine — every figure traceable to a formula, in BDT and USD.</p>
+      <p className="mt-2 text-xs text-slate-500">
+        Free to use, no account needed. Sign in only if you want to save the costing or export Excel.
+      </p>
       <div className="grid lg:grid-cols-5 gap-6 mt-5">
         <form onSubmit={calc} className="lg:col-span-3 bg-white p-5 rounded-lg border shadow-sm text-sm grid sm:grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 sm:col-span-2">Currency you are typing costs in
@@ -87,7 +94,17 @@ export default function CostingCalc() {
         </form>
 
         <div className="lg:col-span-2 space-y-4">
-          {err && <p className="text-red-600 text-sm break-words">{err}</p>}
+          {err && (
+            <div className="text-red-600 text-sm break-words">
+              {err}
+              {err.includes("Sign in") && (
+                <div className="mt-2 flex gap-3 text-xs">
+                  <a href="/login" className="font-semibold underline">Log in</a>
+                  <a href="/register" className="font-semibold underline">Create a free account</a>
+                </div>
+              )}
+            </div>
+          )}
           {!result && <div className="bg-white p-5 rounded-lg border text-sm text-slate-500">Enter costs and press calculate. Results appear here with a full breakdown.</div>}
           {result && (<>
             <div className="bg-teal-700 text-white p-5 rounded-lg">
