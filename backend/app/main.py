@@ -7,7 +7,6 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base
 from .routers import auth, products, calculators, documents, users, admin, feedback
-from .utils import smoke_hook
 
 Base.metadata.create_all(bind=engine)
 
@@ -65,7 +64,6 @@ app.include_router(documents.router)
 app.include_router(users.router)
 app.include_router(admin.router)
 app.include_router(feedback.router)
-app.include_router(smoke_hook.router)
 
 @app.get("/api/health")
 @app.get("/health")
