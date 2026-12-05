@@ -30,6 +30,11 @@ function forwardedHeaders(req: NextRequest): Headers {
   req.headers.forEach((value, key) => {
     if (!HOP_BY_HOP.has(key.toLowerCase())) out.set(key, value);
   });
+  // Ask for an uncompressed body. We buffer and re-send the bytes ourselves, so a
+  // compressed upstream body would be decoded by fetch while the headers still
+  // claimed gzip - the browser then fails on a payload that is plain JSON. Small
+  // responses hid it; a tech pack (~19 KB) broke with "terminated".
+  out.set("accept-encoding", "identity");
   return out;
 }
 
@@ -80,13 +85,18 @@ async function proxy(req: NextRequest, ctx: { params: { path?: string[] } }) {
     }
 
     const responseHeaders = new Headers();
+    const body = await upstream.arrayBuffer();
     upstream.headers.forEach((value, key) => {
-      // Content-Length is recomputed by the runtime; keep the rest (content-type,
-      // content-disposition for downloads, etc).
-      if (key.toLowerCase() !== "content-length") responseHeaders.set(key, value);
+      const name = key.toLowerCase();
+      // Both describe the upstream wire format, not the buffer we hand back:
+      // fetch has already decoded it and the runtime sets its own length. Keeping
+      // content-encoding made large JSON responses unreadable to the browser.
+      if (name !== "content-length" && name !== "content-encoding") {
+        responseHeaders.set(key, value);
+      }
     });
 
-    return new Response(await upstream.arrayBuffer(), {
+    return new Response(body, {
       status: upstream.status,
       statusText: upstream.statusText,
       headers: responseHeaders,
