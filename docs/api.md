@@ -133,4 +133,17 @@ Throttle: 5 submissions per IP per 10 minutes. `category` must be one of
 `general, bug, idea, pricing, complaint, praise`.
 
 ## Health
-`GET /health` and `GET /api/health` → `{"status":"ok","service":"ai-merchandiser-bd","ai_mode":"development"|"openai"}`
+`GET /health` and `GET /api/health` → `{"status","service","ai_mode","cors_origins","build","db":{"ok","driver","latency_ms"}}`.
+`build` is the deployed commit, so a stale deployment is visible at a glance.
+
+`GET /api/health/db` → the `db` object on its own.
+
+Diagnostics are off unless `DIAGNOSTIC_KEY` is set (they answer "Not found" without
+a matching `?key=`):
+| Method | Path | What it proves |
+|---|---|---|
+| GET | `/api/health/selfcheck?key=` | database connect, user + token creation, product creation, audit log - inside the deployed function |
+| POST | `/api/health/schema?key=` | applies `CREATE TABLE IF NOT EXISTS` deliberately and reports failure as JSON |
+
+Unhandled errors answer **JSON** `{detail, error_ref, path}` with status 500 - never
+an HTML platform crash page. Quote `error_ref` when reporting a problem.
