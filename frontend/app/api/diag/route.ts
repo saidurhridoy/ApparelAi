@@ -52,7 +52,54 @@ export async function GET(req: NextRequest) {
     return { res, text, ms: Date.now() - started };
   }
 
+  // Raw probe used to bisect a failure between the proxy hop and the API itself.
+  async function probe(label: string, url: string, init: RequestInit = {}) {
+    const started = Date.now();
+    try {
+      const res = await fetch(url, {
+        ...init,
+        cache: "no-store",
+        headers: { "content-type": "application/json", ...(init.headers as any) },
+        signal: AbortSignal.timeout(30_000),
+      });
+      const text = await res.text();
+      steps.push({
+        step: label,
+        ok: res.status < 500,
+        status: res.status,
+        detail: `${Date.now() - started}ms ${text.slice(0, 220)}`,
+      });
+    } catch (error: any) {
+      steps.push({
+        step: label,
+        ok: false,
+        detail: `${Date.now() - started}ms threw ${error?.name}: ${String(error?.message).slice(0, 200)}`,
+      });
+    }
+  }
+
+  const apiBase = (process.env.BACKEND_URL || "").replace(/\/$/, "");
+
   try {
+    // 0. Bisect: the same two calls, once straight at the API and once through
+    //    this deployment's own proxy, so a failure is attributable.
+    if (req.nextUrl.searchParams.get("probe") !== "0" && apiBase) {
+      await probe("direct_api_get_health", `${apiBase}/health`);
+      await probe("direct_api_post_unauth", `${apiBase}/api/products`, {
+        method: "POST",
+        body: JSON.stringify({ name: "probe" }),
+      });
+      const started = Date.now();
+      try {
+        const res = await fetch(`${origin}/api/health`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+        const text = await res.text();
+        steps.push({ step: "proxy_get_health", ok: res.status < 400, status: res.status,
+          detail: `${Date.now() - started}ms ${text.slice(0, 220)}` });
+      } catch (error: any) {
+        steps.push({ step: "proxy_get_health", ok: false, detail: `threw ${String(error?.message).slice(0, 200)}` });
+      }
+    }
+
     // 1. An unauthenticated write must come back as JSON 401, not a crash page.
     {
       const { res, text, ms } = await call("/api/products", {
