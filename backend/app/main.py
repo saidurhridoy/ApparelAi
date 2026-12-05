@@ -1,4 +1,5 @@
 import os
+import re
 import time
 from collections import defaultdict, deque
 from fastapi import FastAPI, Request
@@ -11,12 +12,27 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="AI Merchandiser BD API", version="0.1.0", description="Bangladesh garment merchandising SaaS — tech packs, fabric consumption, costing.")
 
+# --- CORS ---------------------------------------------------------------
+# Browser traffic normally goes same-origin through the Next.js /api proxy, so CORS
+# is a safety net rather than the main path. Sandbox preview hosts
+# (https://<port>-<sandbox>.e2b.app) and localhost are allowed out of the box;
+# add production domains to CORS_ORIGINS.
+PREVIEW_ORIGIN_REGEX = r"^https://[a-z0-9-]+\.e2b\.app$"
+_configured_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+allow_origins = list(dict.fromkeys([
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    *_configured_origins,
+]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_origins=allow_origins,
+    allow_origin_regex=PREVIEW_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 # --- Lightweight in-memory rate limiting (per IP, sliding window) ---
@@ -52,7 +68,13 @@ app.include_router(feedback.router)
 @app.get("/api/health")
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "ai-merchandiser-bd", "ai_mode": "openai" if os.getenv("OPENAI_API_KEY") else "development"}
+    return {
+        "status": "ok",
+        "service": "ai-merchandiser-bd",
+        "ai_mode": "openai" if os.getenv("OPENAI_API_KEY") else "development",
+        "cors_origins": allow_origins,
+        "cors_preview_regex": PREVIEW_ORIGIN_REGEX,
+    }
 
 @app.get("/")
 def root():
