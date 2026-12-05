@@ -1,12 +1,15 @@
 # AI Merchandiser BD
 
+**Project home / public URL:** <https://github.com/saidurhridoy/ApparelAi>
+
 A functional, organisation-aware web application for the Bangladesh garment industry:
 AI-assisted tech pack generation, deterministic fabric consumption, deterministic FOB
 costing, and professional PDF/Excel document exports.
 
 > **Status:** MVP completed and tested locally. The Python test suite passes
 > (`pytest backend/tests` → 23 passed) and the Next.js production build succeeds.
-> No paid service, public deployment or billing activation has been performed.
+> The public URL for this project is the GitHub repository above — no hosted
+> deployment exists yet, and no payment or billing has been activated.
 
 ---
 
@@ -50,7 +53,7 @@ admin dashboard, 404 and error boundaries. Responsive down to 360 px.
 | Tech Pack PDF / BOM / measurement / costing Excel | ✅ working, verified by opening generated files |
 | Document library (list/download/duplicate/delete) | ✅ working |
 | AI vision | ⚠️ integration complete; **development mode** until `OPENAI_API_KEY` is provided |
-| Plans & pricing screens | ✅ working; plan choice recorded, **billing not activated** |
+| Plans & pricing screens | ✅ working; every tier shows **Free**, no payment path exists |
 | Admin dashboard (stats, roles, deactivate, audit) | ✅ working (super_admin) |
 | Rate limiting | ✅ basic in-memory per-IP limiter |
 | Bangla UI | ⚠️ `locale` field + language selector; BN strings not yet translated |
@@ -228,8 +231,8 @@ httpOnly-cookie auth + CSRF, email verification and password reset.
   language model touches numbers.
 * Generated documents carry the revision number and a verification notice, and state that
   the platform does not certify buyer or regulatory compliance.
-* Subscription plan selection is recorded but no payment is taken and no paid feature is
-  unlocked or locked based on plan yet.
+* All subscription tiers are labelled **Free**. No prices are shown, no card details are
+  collected, no charges are made, and no paid feature is locked or unlocked by plan yet.
 * This MVP has not had an external security audit. Before a public launch: rotate
   `SECRET_KEY`, use PostgreSQL with backups, move documents to durable storage, add
   httpOnly-cookie sessions, and add email verification / password reset.

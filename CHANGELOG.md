@@ -22,7 +22,8 @@
   tech pack workspace, fabric calculator (prefill from product measurements), costing
   calculator, library, documents, pricing, profile/settings, admin dashboard, 404/error
   boundaries, responsive navbar.
-- **Plans**: Free ৳0 → Enterprise, plan selection recorded; billing intentionally inactive.
+- **Plans**: all tiers labelled **Free** with no prices shown; plan selection recorded, no
+  payment path exists in the app.
 - **Security**: per-IP rate limiting, upload validation, audit log, env-only secrets,
   whitelisted AI-apply payloads, safe document filenames.
 - **Docs & CI**: README, architecture, API reference, feature docs, deployment guide, test

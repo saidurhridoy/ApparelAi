@@ -4,7 +4,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 
-type Plan = { id: string; name: string; price_bdt: number | null };
+type Plan = { id: string; name: string; price_bdt: number; price_label?: string };
 
 const FEATURES: Record<string, string[]> = {
   free: ["1 user", "5 products", "Fabric & costing calculators", "PDF/Excel export"],
@@ -38,17 +38,20 @@ export default function Pricing() {
     <div className="max-w-7xl mx-auto px-4 py-10">
       <h1 className="text-2xl font-bold">Plans &amp; pricing</h1>
       <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-        BDT pricing built for the local industry. <strong>Billing is not activated</strong> until a payment gateway
-        (e.g. SSLCommerz / bKash) is connected and business authorisation is confirmed — selecting a plan records your
-        choice only.
+        Every plan is <strong>Free</strong> right now. We are not taking payments — no card details, no charges and no
+        invoices. Plans only describe how much workspace each tier is designed for; you can pick any of them at no cost.
       </p>
       {notice && <div className="mt-4 text-sm bg-teal-50 border border-teal-200 text-teal-900 rounded p-3">{notice}</div>}
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
         {plans.map(p => (
           <div key={p.id} className={`bg-white border rounded-lg p-5 shadow-sm flex flex-col ${current === p.id ? "border-teal-600 ring-1 ring-teal-600" : ""}`}>
-            <h2 className="font-semibold">{p.name}</h2>
-            <p className="text-2xl font-bold mt-1">{p.price_bdt === null ? "Custom" : `৳${p.price_bdt.toLocaleString()}`}<span className="text-sm font-normal text-slate-500">{p.price_bdt === null ? "" : "/month"}</span></p>
+            <div className="flex items-baseline gap-2">
+              <h2 className="font-semibold">{p.name}</h2>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-teal-700 bg-teal-50 border border-teal-200 rounded-full px-2 py-0.5">Free</span>
+            </div>
+            <p className="text-2xl font-bold mt-1 text-teal-700">Free</p>
+            <p className="text-xs text-slate-500">no payment · no card required</p>
             <ul className="text-xs text-slate-600 mt-3 space-y-1 flex-1">
               {(FEATURES[p.id] || []).map(f => <li key={f}>• {f}</li>)}
             </ul>
@@ -63,11 +66,12 @@ export default function Pricing() {
       <div className="bg-white border rounded-lg p-5 mt-8 text-sm">
         <h2 className="font-semibold">What happens next</h2>
         <ul className="mt-2 text-slate-600 space-y-1 text-xs">
-          <li>• Plan selection is stored against your account for the current session and future billing.</li>
-          <li>• No card details are collected and no charges are made in this version.</li>
-          <li>• Once a gateway is connected, upgrade/downgrade will run through normal subscription flow with invoices.</li>
+          <li>• Every plan costs nothing today and your choice is simply recorded on your account.</li>
+          <li>• No card details are collected, no charges are made and no invoices are issued.</li>
+          <li>• If paid tiers are introduced later, you will be told before anything changes and nothing will be charged automatically.</li>
         </ul>
         {!user && <p className="mt-3 text-sm"><Link href="/register" className="text-teal-700 underline">Create a free account</Link> to keep your plan choice.</p>}
+        <p className="mt-3 text-xs text-slate-500">Source code and project home: <a href="https://github.com/saidurhridoy/ApparelAi" target="_blank" rel="noreferrer" className="text-teal-700 underline">github.com/saidurhridoy/ApparelAi</a></p>
       </div>
     </div>
   );

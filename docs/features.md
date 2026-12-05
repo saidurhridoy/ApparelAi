@@ -61,6 +61,10 @@ Cross-organisation access returns 404/403. Document downloads additionally verif
 document's product belongs to the requester's organisation.
 
 ## Plans
-Free ৳0 · Starter ৳499 · Professional ৳999 · Pro ৳1,999 · Factory ৳7,500 ·
-Buying House ৳12,000 · Enterprise custom. Selection is recorded; **billing is not active**
-until a payment gateway is connected.
+Free · Starter · Professional · Pro · Factory · Buying House · Enterprise — **all Free**.
+
+No prices are displayed and no payment is taken. `GET /api/users/plans` returns
+`price_bdt: 0` and `price_label: "Free"` for every tier. The tiers only describe intended
+workspace capacity (users, products, organisation features); selecting one is recorded on
+the account and changes nothing commercially. Paid billing is intentionally not
+implemented — see issue #3.

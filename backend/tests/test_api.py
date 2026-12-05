@@ -147,9 +147,14 @@ def test_plan_change_and_plans_list():
     assert r.status_code == 200
     ids = [p["id"] for p in r.json()]
     assert ["free", "starter", "professional", "pro", "factory", "buying_house", "enterprise"] == ids
+    # every tier is free: no prices are published and nothing is charged
+    assert all(p["price_label"] == "Free" for p in r.json())
+    assert all(p["price_bdt"] == 0 for p in r.json())
     assert client.post("/api/users/subscription/change", json={"plan": "nope"}, headers=h).status_code == 400
     r = client.post("/api/users/subscription/change", json={"plan": "professional"}, headers=h)
-    assert r.status_code == 200 and "Billing not activated" in r.json()["note"]
+    assert r.status_code == 200
+    assert r.json()["price_label"] == "Free"
+    assert "no payment is taken" in r.json()["note"]
     assert client.get("/api/users/subscription/me", headers=h).json()["plan"] == "professional"
 
 

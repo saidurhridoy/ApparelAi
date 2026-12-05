@@ -6,14 +6,17 @@ from ..auth import get_current_user
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
+# No paid plans are offered yet: every tier is Free while billing is inactive.
+# `price_bdt` stays 0 and `price_label` is what the UI renders, so switching to real
+# pricing later is a data change, not a UI rewrite.
 PLANS = [
-    {"id": "free", "name": "Free", "price_bdt": 0},
-    {"id": "starter", "name": "Starter", "price_bdt": 499},
-    {"id": "professional", "name": "Professional", "price_bdt": 999},
-    {"id": "pro", "name": "Pro", "price_bdt": 1999},
-    {"id": "factory", "name": "Factory", "price_bdt": 7500},
-    {"id": "buying_house", "name": "Buying House", "price_bdt": 12000},
-    {"id": "enterprise", "name": "Enterprise", "price_bdt": None},
+    {"id": "free", "name": "Free", "price_bdt": 0, "price_label": "Free", "billing": "inactive"},
+    {"id": "starter", "name": "Starter", "price_bdt": 0, "price_label": "Free", "billing": "inactive"},
+    {"id": "professional", "name": "Professional", "price_bdt": 0, "price_label": "Free", "billing": "inactive"},
+    {"id": "pro", "name": "Pro", "price_bdt": 0, "price_label": "Free", "billing": "inactive"},
+    {"id": "factory", "name": "Factory", "price_bdt": 0, "price_label": "Free", "billing": "inactive"},
+    {"id": "buying_house", "name": "Buying House", "price_bdt": 0, "price_label": "Free", "billing": "inactive"},
+    {"id": "enterprise", "name": "Enterprise", "price_bdt": 0, "price_label": "Free", "billing": "inactive"},
 ]
 
 @router.get("/me", response_model=schemas.UserOut)
@@ -65,4 +68,5 @@ def change_sub(payload: dict, db: Session = Depends(get_db), current_user = Depe
         raise HTTPException(400, "Invalid plan")
     sub = models.Subscription(user_id=current_user.id, plan=plan, status="active")
     db.add(sub); db.commit()
-    return {"plan": plan, "status": "active", "note": "Billing not activated — payment gateway pending. Plan recorded for testing."}
+    return {"plan": plan, "status": "active", "price_label": "Free",
+            "note": "All plans are free — no payment is taken and no card details are collected."}

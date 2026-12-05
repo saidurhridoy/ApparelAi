@@ -38,7 +38,7 @@ export default function Home() {
               <Link href="/register" className="px-6 py-3 bg-teal-700 hover:bg-teal-800 text-white rounded font-medium">Start free</Link>
               <Link href="/calculators/fabric" className="px-6 py-3 border rounded font-medium hover:bg-white">Try the calculators</Link>
             </div>
-            <p className="text-xs text-slate-500 mt-3">Free plan · no card required · BDT pricing for local teams</p>
+            <p className="text-xs text-slate-500 mt-3">Every plan is free · no card required · open source on <a href="https://github.com/saidurhridoy/ApparelAi" target="_blank" rel="noreferrer" className="text-teal-700 underline">GitHub</a></p>
           </div>
           <div className="bg-white border rounded-xl shadow-sm p-6">
             <div className="text-xs uppercase tracking-wide text-slate-500">Workflow</div>
@@ -95,9 +95,10 @@ export default function Home() {
 
       <section className="max-w-7xl mx-auto px-4 py-16 text-center">
         <h2 className="text-2xl font-bold">Ready to replace your fabric spreadsheets?</h2>
+        <p className="text-sm text-slate-600 mt-2">All plans are free — no payment is taken anywhere in the app.</p>
         <div className="mt-5 flex justify-center gap-3">
           <Link href="/register" className="px-6 py-3 bg-teal-700 text-white rounded font-medium">Create free account</Link>
-          <Link href="/pricing" className="px-6 py-3 border rounded font-medium">See plans</Link>
+          <Link href="/pricing" className="px-6 py-3 border rounded font-medium">See plans (all free)</Link>
         </div>
       </section>
     </div>
