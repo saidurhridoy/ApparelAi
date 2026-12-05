@@ -186,11 +186,13 @@ export async function GET(req: NextRequest) {
         body: JSON.stringify({ garment_type: "polo", quantity: 1000, overwrite: false }),
       });
       const tp = safeJson(text);
+      const pack = tp?.techpack ?? tp;
+      const complete = !!(pack?.cutting && pack?.sewing && pack?.materials);
       steps.push({
         step: "techpack_template",
-        ok: res.status === 200 && !!tp?.summary,
+        ok: res.status === 200 && complete,
         status: res.status,
-        detail: `${ms}ms ${tp?.cutting ? "cutting+sewing+materials" : text.slice(0, 160)}`,
+        detail: `${ms}ms ${text.length}B cutting=${!!pack?.cutting} sewing=${!!pack?.sewing} materials=${!!pack?.materials}`,
       });
     }
 
