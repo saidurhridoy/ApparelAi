@@ -74,11 +74,19 @@ lost silently.
 ## Module 4 — Document Generator
 | Type | Format | Content |
 |---|---|---|
-| `techpack_pdf` | PDF | **Full technical pack** (see Module 3b), optional fabric + costing |
+| `techpack_pdf` | PDF | **Full technical pack** - cover, front/back flats with callouts, BOM, construction, measurements, packing/QC, sign-off (see Module 3b); optional fabric + costing page |
 | `techpack_excel` | XLSX | Same pack as a 7-sheet workbook: summary, measurements, cutting, sewing, finishing, materials, quality |
 | `bom_excel` | XLSX | BOM table |
 | `measurement_excel` | XLSX | Measurement chart |
 | `costing_excel` | XLSX | Cost lines, subtotal, FOB, formulas, fabric sheets |
+
+The PDF layout lives in `app/techpack_pdf.py` and the vector flats in `app/flats.py`
+(`docs/sample_techpack_output.pdf` is a rendered example). Pages are composed from the
+saved pack: the cover carries the uploaded design reference (or the drawn flat), the sketch
+page numbers the construction points, and the footer prints `TECH PACK | style | style no |
+rev` with `Page n of N`. Sections with no data are skipped rather than printed empty, and
+every missing value reads *not provided*. The page count is resolved by a second layout
+pass, so "of N" is always correct.
 
 Documents are saved server-side, listed per user/organisation, downloadable, duplicable
 and deletable (owner only). Exports re-run the deterministic engine server-side from raw
