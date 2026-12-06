@@ -36,11 +36,13 @@ type Draft = {
 export function AiDraftPanel({
   productId,
   garmentType,
+  quantity,
   onConfirmed,
   onNotice,
 }: {
   productId: string;
   garmentType?: string;
+  quantity?: number;
   onConfirmed: (payload: any) => void;
   onNotice: (n: { ok: boolean; text: string }) => void;
 }) {
@@ -58,8 +60,8 @@ export function AiDraftPanel({
     try {
       const fd = new FormData();
       fd.append("brief", brief);
-      fd.append("quantity", "1000");
-      if (garmentType) fd.append("model", "");
+      // the order quantity already in the pack drives every gross-up, so draft against it
+      fd.append("quantity", String(quantity && quantity > 0 ? quantity : 1000));
       if (file) fd.append("file", file);
       const r: Draft = await api(`/api/products/${productId}/techpack/ai-draft`, {
         method: "POST",
@@ -108,7 +110,8 @@ export function AiDraftPanel({
           <h3 className="font-semibold text-sm">Draft the whole pack with AI</h3>
           <p className="text-xs text-slate-500">
             Gemini reads the design photo and your brief, then proposes construction, BOM, cutting and
-            sewing. It never drafts measurements — that chart is yours.
+            sewing for this order quantity ({quantity ? quantity.toLocaleString() : "1,000"} pcs). It never
+            drafts measurements — that chart is yours.
           </p>
         </div>
         <button onClick={() => setOpen((v) => !v)} className="px-3 py-1.5 border rounded text-sm">

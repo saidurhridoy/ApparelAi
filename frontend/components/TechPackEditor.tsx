@@ -182,6 +182,7 @@ export function TechPackEditor({ productId }: { productId: string }) {
         <AiDraftPanel
           productId={productId}
           garmentType={data?.garment_type}
+          quantity={qty}
           onNotice={setMsg}
           onConfirmed={(r: any) => { setData(r); setSpec(r.techpack); setDirty(false); }}
         />

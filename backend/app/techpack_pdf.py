@@ -809,7 +809,13 @@ def _construction_page(styles, product, spec) -> List[Any]:
 def _measurement_page(styles, measurements: List[Dict[str, Any]], spec,
                       explicit_qty: bool = True) -> List[Any]:
     story: List[Any] = []
-    story.append(PageBreak())
+    # With no measurements entered - the normal state of a freshly drafted pack - this
+    # section is two short paragraphs and a size matrix. Forcing a page break for that
+    # leaves a page that is 80% white space, so it continues after the construction
+    # bulletin instead and its own page break happens naturally when it fills up.
+    has_measurements = bool(measurements)
+    if has_measurements:
+        story.append(PageBreak())
     story.append(SectionTitle("", "Measurement chart (cm)", CONTENT_W,
                               note="approved figures · tolerance at inspection"))
     summary = spec.get("summary") or {}

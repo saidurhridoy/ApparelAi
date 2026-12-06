@@ -357,3 +357,29 @@ def test_no_page_is_left_mostly_empty(tmp_path):
                 if ln.strip() and not ln.startswith("TECH PACK |") and not ln.startswith("Page ")]
         chars = sum(len(ln) for ln in body)
         assert chars > 400, f"page {i} looks empty ({chars} chars of body text): {body[:6]}"
+
+
+def test_a_pack_with_no_measurements_still_fills_its_pages(tmp_path):
+    """A freshly AI-drafted pack has no measurements yet; that must not create slivers."""
+    import pypdf
+
+    from app.techpack_pdf import build_technical_pack
+
+    spec = tp.template("shirt", 1200)
+    spec["size_breakdown"] = []
+    spec["colorways"] = [{"name": "Ecru", "code": "PANTONE 11-0105", "hex": "#EFE6D3",
+                          "qty": 0, "notes": "Solid"}]
+    out = tmp_path / "no_measurements.pdf"
+    build_technical_pack(str(out), {"name": "Shirt", "garment_type": "shirt", "revision": 1},
+                         [], [], spec)
+
+    reader = pypdf.PdfReader(str(out))
+    for i, page in enumerate(reader.pages, start=1):
+        text = page.extract_text() or ""
+        body = [ln for ln in text.splitlines()
+                if ln.strip() and not ln.startswith("TECH PACK |") and not ln.startswith("Page ")]
+        chars = sum(len(ln) for ln in body)
+        assert chars > 400, f"page {i} looks empty ({chars} chars): {body[:5]}"
+    # and the honest blanks are still there
+    joined = "\n".join((p.extract_text() or "") for p in reader.pages)
+    assert "Not entered" in joined or "No measurements entered" in joined
