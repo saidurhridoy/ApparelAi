@@ -38,7 +38,8 @@ through untouched and turns a failed hop into a readable JSON 502.
 | `SECRET_KEY` | random 48-byte URL-safe string (encrypted) |
 | `CORS_ORIGINS` | comma-separated extra origins (optional) |
 | `RATE_LIMIT_REQUESTS` | requests per IP per window, default `120` |
-| `OPENAI_API_KEY` | optional; without it the UI reports AI in development mode |
+| `GEMINI_API_KEY` | optional; Google AI Studio key. Without it the UI reports AI in development mode and drafting is unavailable |
+| `GEMINI_MODEL` | optional; defaults to `gemini-2.5-flash` |
 | `AUTO_CREATE_SCHEMA` | `1` to create missing tables on boot; **unset on Vercel** (see below) |
 | `DIAGNOSTIC_KEY` | optional; enables `GET /api/health/selfcheck` and `POST /api/health/schema`. Leave it **unset** unless you are diagnosing an incident |
 

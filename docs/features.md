@@ -4,9 +4,30 @@
 Flow: create product → upload design reference → review AI draft → enter measurements → build BOM → export.
 
 * **Image analysis** (`POST /api/products/{id}/analyze`): JPG/PNG/WEBP/GIF, ≤10 MB.
-  With `OPENAI_API_KEY` set, the vision model returns a *draft* listing only visually
+  With `GEMINI_API_KEY` set, the vision model returns a *draft* listing only visually
   observable components. Without a key, or if the call fails, the API returns a clearly
   labelled development template (`mode: "development"`) with **no** inferred garment data.
+* **Full pack drafting** (`POST /api/products/{id}/techpack/ai-draft`): multipart with an
+  optional design photo, a written brief and an order quantity. Gemini returns a proposal
+  containing the style summary, colourways, BOM with per-garment consumption, cutting and
+  sewing bulletins, finishing operations and QC points. The proposal is:
+
+  * merged over the deterministic starter template, so no section renders empty;
+  * whitelisted and clamped server-side — unknown keys, zero-consumption BOM lines,
+    >50% wastage, non-hex chip colours and unparseable numbers are dropped;
+  * **never persisted by the model**. A human confirms it through
+    `POST /api/products/{id}/techpack/ai-draft/confirm`, which stamps
+    `ai_provenance.reviewed_by_user`, `reviewed_at` and the reviewing user id;
+  * measurements, tolerances and size grading are refused by the prompt *and* stripped
+    afterwards, so the measurement chart stays a human record;
+  * on no key / timeout / 401 / blocked answer the endpoint returns
+    `state: "unavailable"` with a reason — it never falls back to an invented pack.
+
+  Once confirmed, the PDF's key-design-signatures table and the sketch callout list
+  describe the garment from the confirmed AI reading instead of the generic family
+  callouts, and the sign-off page carries a drafting-provenance paragraph (model,
+  date, whether it was read from a photo, self-reported confidence, what the model
+  could not determine, and whether a human confirmed it).
 * **Human review** (`POST /api/products/{id}/analyze/apply`): stores the reviewed draft,
   whitelists keys, records `reviewed_by_user`, and can set the confirmed garment type.
 * **Measurements**: typed in per point-of-measure and size (`Chest`, `Body Length`, …) with

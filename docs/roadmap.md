@@ -28,7 +28,7 @@ for documents, custom domain, post-deploy smoke test.
 | # | Item |
 |---|---|
 | 1 | Deploy MVP: backend + frontend + PostgreSQL (needs approval) |
-| 2 | Enable AI vision in production (needs `OPENAI_API_KEY`) |
+| 2 | ~~Enable AI vision in production~~ — done: Gemini vision + full pack drafting (`GEMINI_API_KEY`) |
 | 3 | Billing: SSLCommerz / bKash (needs merchant account + authorisation) |
 | 4 | Bangla interface localisation |
 | 5 | Durable S3-compatible document storage |

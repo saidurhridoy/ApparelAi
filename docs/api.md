@@ -22,7 +22,7 @@ All endpoints except `/health`, `/api/health`, `/api/auth/register`, `/api/auth/
 | GET/PUT/DELETE | `/api/products/{id}` | PUT accepts name, garment_type, description, status |
 | POST | `/api/products/{id}/duplicate` | copies measurements + BOM, revision 1, "(copy)" suffix |
 | POST | `/api/products/{id}/revise` | revision +1, status → `review` |
-| POST | `/api/products/{id}/analyze` | multipart `file` (jpg/png/webp/gif ≤10 MB) → AI or dev-mode draft. A downscaled JPEG of the upload is stored as `ai_analysis.reference_image` (with `reference_image_name`) for the tech pack cover |
+| POST | `/api/products/{id}/analyze` | multipart `file` (jpg/png/webp/gif ≤10 MB) → Gemini or dev-mode draft. A downscaled JPEG of the upload is stored as `ai_analysis.reference_image` (with `reference_image_name`) for the tech pack cover |
 | POST | `/api/products/{id}/analyze/apply` | reviewed draft; whitelisted keys; sets `reviewed_by_user` |
 
 Analyze response (both modes):
@@ -96,6 +96,8 @@ Response adds `fob_per_piece`, `fob_per_piece_bdt`, `fob_per_piece_usd`,
 | GET | `/api/products/{id}/techpack` | structured pack + computed material plan and production summary |
 | PUT | `/api/products/{id}/techpack` | save the full pack (`{techpack: {...}}`) |
 | POST | `/api/products/{id}/techpack/template` | seed a complete starter pack (`{garment_type, quantity, overwrite?}`); 409 if one exists |
+| POST | `/api/products/{id}/techpack/ai-draft` | multipart `brief`, `quantity`, optional `file` + `model` → **proposal only** (nothing saved). Returns `state: draft` with `techpack`, `materials_plan`, `production`, `design_signatures`, `cannot_determine`, `confidence`; or `state: unavailable` with `reason` when Gemini cannot be used |
+| POST | `/api/products/{id}/techpack/ai-draft/confirm` | `{techpack}` → persists a reviewed draft, stamps `ai_provenance.reviewed_by_user` / `reviewed_at` / `reviewed_by`; 400 if the payload has no Gemini provenance |
 | GET | `/api/products/{id}/techpack/material-plan?quantity=` | gross material requirement for a given order quantity |
 | GET | `/api/documents/{id}/download` | file stream, auth required |
 | POST | `/api/documents/{id}/duplicate` | save-as copy |

@@ -52,7 +52,8 @@ admin dashboard, 404 and error boundaries. Responsive down to 360 px.
 | Costing/FOB engine (BDT + USD) | ✅ working, unit-tested |
 | Tech Pack PDF / BOM / measurement / costing Excel | ✅ working, verified by opening generated files |
 | Document library (list/download/duplicate/delete) | ✅ working |
-| AI vision | ⚠️ integration complete; **development mode** until `OPENAI_API_KEY` is provided |
+| AI vision (Gemini) | ✅ working when `GEMINI_API_KEY` is set; otherwise clearly-labelled development mode |
+| AI tech-pack drafting (Gemini) | ✅ Gemini proposes summary / BOM / cutting / sewing from a photo + brief; human confirms, measurements never drafted |
 | Plans & pricing screens | ✅ working; every tier shows **Free**, no payment path exists |
 | Admin dashboard (stats, roles, deactivate, audit) | ✅ working (super_admin) |
 | Rate limiting | ✅ basic in-memory per-IP limiter |
@@ -101,7 +102,8 @@ Copy `.env.example`. Nothing is required except `SECRET_KEY` in production.
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | token lifetime (default 1440) |
 | `DOCUMENTS_DIR` | where generated files are written |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | per-IP limiter |
-| `OPENAI_API_KEY` / `OPENAI_MODEL` | optional AI vision |
+| `GEMINI_API_KEY` | Google AI Studio key — enables vision reading **and** tech-pack drafting |
+| `GEMINI_MODEL` / `GEMINI_TIMEOUT_SECONDS` | model (default `gemini-2.5-flash`) and per-call timeout |
 | `BACKEND_URL` | frontend → backend proxy target |
 | `NEXT_PUBLIC_API_URL` | only if the API is served from a different public domain |
 
@@ -121,7 +123,8 @@ backend/
   app/schemas.py     Pydantic v2 request/response models
   app/auth.py        bcrypt hashing, JWT, role guard
   app/calculators.py deterministic textile engine (pure functions)
-  app/ai_service.py  OpenAI vision + validated normalisation + dev mode
+  app/ai_service.py  Gemini vision reading + validated normalisation + dev mode
+  app/gemini_service.py  full tech-pack drafting (prompt, clamp, merge, provenance)
   app/docs_service.py reportlab PDF + openpyxl Excel
   app/routers/       auth, products, calculators, documents, users, admin
   tests/             pytest suite (23 tests)
@@ -130,7 +133,7 @@ docs/                architecture, API, features, deployment, test plan, roadmap
 .github/workflows/ci.yml  pytest + Next.js build on push/PR
 ```
 
-**Why this stack (requested stack, kept):** Next.js + FastAPI + PostgreSQL + OpenAI vision
+**Why this stack (requested stack, kept):** Next.js + FastAPI + PostgreSQL + Gemini vision
 + reportlab/openpyxl. Deviations and additions:
 * JWT in `localStorage` instead of cookies — simplest cross-origin setup for an SPA; revisit
   with httpOnly cookies + CSRF tokens before public launch.
