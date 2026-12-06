@@ -11,21 +11,26 @@ router = APIRouter(prefix="/api/_diag", tags=["diag"])
 @router.get("/pdf")
 def pdf_selftest():
     out = os.path.join(tempfile.gettempdir(), "diag_pack.pdf")
+    steps = []
     try:
-        import reportlab  # noqa: F401
-        import PIL  # noqa: F401
-        import pypdf
+        import PIL
+        steps.append(f"pillow {PIL.__version__}")
+        import reportlab
+        steps.append(f"reportlab {reportlab.Version}")
         from .. import techpack_service as tp
         from ..techpack_pdf import build_technical_pack
-
+        steps.append("import techpack_pdf")
         spec = tp.template("polo", 1200)
+        steps.append("template")
         build_technical_pack(out, {"name": "Diag polo", "garment_type": "polo", "revision": 3},
                              [], [], spec)
-        reader = pypdf.PdfReader(out)
-        first = reader.pages[0].extract_text() or ""
-        return {"verdict": "ok", "bytes": os.path.getsize(out), "pages": len(reader.pages),
-                "title_ok": "TECHNICAL PACK" in first,
-                "last_footer": (reader.pages[-1].extract_text() or "")[-30:]}
-    except Exception as exc:  # report, never raise: a non-2xx body is unreadable
-        return {"verdict": "failed", "error": f"{type(exc).__name__}: {exc}",
+        steps.append("built")
+        with open(out, "rb") as fh:
+            data = fh.read()
+        return {"verdict": "ok", "steps": steps, "bytes": len(data),
+                "pages": data.count(b"/Type /Page\n") + data.count(b"/Type /Page "),
+                "starts_pdf": data[:5] == b"%PDF-"}
+    except Exception as exc:
+        return {"verdict": "failed", "steps": steps,
+                "error": f"{type(exc).__name__}: {exc}",
                 "trace": traceback.format_exc()[-1200:]}
