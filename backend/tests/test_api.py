@@ -18,7 +18,7 @@ def test_health():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
-    assert r.json()["ai_mode"] in ("openai", "development")
+    assert r.json()["ai_mode"] in ("gemini", "development")
 
 
 def test_duplicate_email_rejected():

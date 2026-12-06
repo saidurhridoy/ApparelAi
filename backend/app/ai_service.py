@@ -7,8 +7,8 @@ Honesty contract:
     measurements, fabric composition, GSM or costing inputs.
   * Every response is normalised and validated server-side: unknown keys are
     dropped, types are coerced, confidence is clamped to 0..1.
-  * Without OPENAI_API_KEY the service returns a clearly labelled development
-    template that contains no inferred garment data at all.
+  * Without a Gemini key (GEMINI_API_KEY) the service returns a clearly labelled
+    development template that contains no inferred garment data at all.
 
 The structured output is stored as a *draft* on the product and must be
 confirmed by a human (`/api/products/{id}/analyze/apply`).
@@ -99,7 +99,7 @@ def _normalise(raw: Dict[str, Any]) -> Dict[str, Any]:
         notes = ""
 
     return {
-        "mode": "openai",
+        "mode": "gemini",
         "warning": "AI reading is a draft. Confirm every component and enter measurements manually — "
                    "an image cannot establish measurements, fabric or cost.",
         "garment_type_guess": garment,
@@ -115,28 +115,19 @@ def _normalise(raw: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _call_openai(image_bytes: bytes, filename: str) -> Dict[str, Any]:
-    import openai
+def _call_gemini(image_bytes: bytes, filename: str) -> Dict[str, Any]:
+    """One vision call. Reuses the shared client so the key is read in one place."""
+    from . import gemini_service
 
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpeg"
     mime = ALLOWED_MIME.get(ext, "jpeg")
-    b64 = base64.b64encode(image_bytes).decode()
-
-    client = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-    resp = client.chat.completions.create(
-        model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": [
-                {"type": "text", "text": "Describe this garment design reference."},
-                {"type": "image_url", "image_url": {"url": f"data:image/{mime};base64,{b64}", "detail": "low"}},
-            ]},
-        ],
-        response_format={"type": "json_object"},
-        max_tokens=700,
-        temperature=0.1,
-    )
-    return _normalise(json.loads(resp.choices[0].message.content))
+    part = {"inlineData": {"mimeType": f"image/{mime}",
+                           "data": base64.b64encode(image_bytes).decode("ascii")}}
+    raw = gemini_service.generate_json([
+        part,
+        {"text": "Describe this garment design reference."},
+    ], temperature=0.1, max_tokens=2048)
+    return _normalise(raw)
 
 
 def analyze_image(image_bytes: bytes, filename: str) -> Dict[str, Any]:
@@ -145,9 +136,10 @@ def analyze_image(image_bytes: bytes, filename: str) -> Dict[str, Any]:
         return _dev_mode(filename, "Empty file uploaded.")
     if len(image_bytes) > MAX_IMAGE_BYTES:
         return _dev_mode(filename, "Image exceeds the 10 MB limit.")
-    if not os.getenv("OPENAI_API_KEY"):
+    from . import gemini_service
+    if not gemini_service.configured():
         return _dev_mode(filename)
     try:
-        return _call_openai(image_bytes, filename)
+        return _call_gemini(image_bytes, filename)
     except Exception as exc:  # network/auth/quota — never fake a result
         return _dev_mode(filename, f"AI call failed ({type(exc).__name__}); manual entry required.")

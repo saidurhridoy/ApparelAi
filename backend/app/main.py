@@ -155,7 +155,9 @@ def health():
     return {
         "status": "ok",
         "service": "ai-merchandiser-bd",
-        "ai_mode": "openai" if os.getenv("OPENAI_API_KEY") else "development",
+        "ai_mode": "gemini" if os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+                   else "development",
+        "ai_model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
         "cors_origins": allow_origins,
         "cors_preview_regex": PREVIEW_ORIGIN_REGEX,
         "build": os.getenv("VERCEL_GIT_COMMIT_SHA", "local")[:7],

@@ -122,10 +122,10 @@ export default function TechPack() {
         {ai && (
           <div className="mt-4 text-sm border rounded p-4 bg-slate-50">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`px-2 py-0.5 rounded text-xs font-medium ${ai.mode === "openai" ? "bg-teal-700 text-white" : "bg-amber-200 text-amber-900"}`}>
-                {ai.mode === "openai" ? "AI vision reading" : "Development mode — manual entry"}
+              <span className={`px-2 py-0.5 rounded text-xs font-medium ${ai.mode === "gemini" ? "bg-teal-700 text-white" : "bg-amber-200 text-amber-900"}`}>
+                {ai.mode === "gemini" ? "Gemini vision reading" : "Development mode — manual entry"}
               </span>
-              {ai.mode === "openai" && <span className="text-xs text-slate-500">confidence {Math.round((ai.confidence || 0) * 100)}%</span>}
+              {ai.mode === "gemini" && <span className="text-xs text-slate-500">confidence {Math.round((ai.confidence || 0) * 100)}%</span>}
               {ai.error && <span className="text-xs text-red-700">{ai.error}</span>}
             </div>
             {ai.warning && <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">{ai.warning}</p>}

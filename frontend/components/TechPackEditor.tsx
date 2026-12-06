@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, downloadDocument } from "@/lib/api";
+import { AiDraftPanel } from "./AiDraftPanel";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const TABS = [
@@ -176,6 +177,15 @@ export function TechPackEditor({ productId }: { productId: string }) {
           {msg.text}
         </div>
       )}
+
+      <div className="px-5 pt-4">
+        <AiDraftPanel
+          productId={productId}
+          garmentType={data?.garment_type}
+          onNotice={setMsg}
+          onConfirmed={(r: any) => { setData(r); setSpec(r.techpack); setDirty(false); }}
+        />
+      </div>
 
       <nav className="flex gap-1 overflow-x-auto px-3 pt-3 text-sm">
         {TABS.map(([id, label]) => (

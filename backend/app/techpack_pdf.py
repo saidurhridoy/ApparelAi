@@ -479,6 +479,16 @@ def _pairs_from_summary(summary: Dict[str, Any]) -> List[Tuple[str, Any]]:
     return out
 
 
+def _confirmed_signatures(spec: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Human-confirmed AI design points, if this pack carries them."""
+    provenance = spec.get("ai_provenance") or {}
+    points = spec.get("design_signatures") or []
+    if provenance.get("reviewed_by_user") and points:
+        return [p for p in points
+                if isinstance(p, dict) and p.get("detail") and p.get("specification")]
+    return []
+
+
 def _cover(styles, product, spec, summary, qty, measurements, reference_image,
            ai_analysis: Optional[Dict[str, Any]] = None, explicit_qty: bool = True) -> List[Any]:
     garment = product.get("garment_type") or spec.get("template_garment_type") or "tshirt"
@@ -521,13 +531,26 @@ def _cover(styles, product, spec, summary, qty, measurements, reference_image,
         story.append(Paragraph(_esc(description), styles["Body"]))
 
     # ---- design signatures (numbered to match the sketch page)
-    callouts = flats.callouts_for(garment)
-    story.append(SectionTitle("", "Key design signatures", CONTENT_W,
-                              note=f"{len(callouts)} construction points"))
+    # When the pack was drafted by the vision model and confirmed by a human, its own
+    # reading of the reference replaces the generic family callouts - otherwise the
+    # document would describe a stock shirt while the photos show something else.
+    drafted = _confirmed_signatures(spec)
+    if drafted:
+        callouts = [{"area": d["detail"], "note": d["specification"]} for d in drafted]
+        note = f"{len(callouts)} points read from the approved reference"
+    else:
+        callouts = flats.callouts_for(garment)
+        note = f"{len(callouts)} construction points"
+    story.append(SectionTitle("", "Key design signatures", CONTENT_W, note=note))
     sig_rows = [[f"{i + 1:02d}", c["area"], c["note"]] for i, c in enumerate(callouts)]
     story.append(_table(["#", "Detail", "Specification direction"], sig_rows,
                         widths=[9 * mm, 40 * mm, CONTENT_W - 49 * mm],
                         font=6.9, align_right_from=0, styles=styles))
+    if drafted:
+        story.append(Paragraph(
+            "These points were read from the design reference by the AI draft and confirmed by the "
+            "merchandiser. They describe the visible garment, not a buyer standard; the sketch page "
+            "numbers the same points.", styles["Small"]))
 
     # ---- colourway
     story.append(SectionTitle("", "Colourway and print direction", CONTENT_W))
@@ -578,7 +601,8 @@ def _keep(title: Flowable, *flows: Any) -> KeepTogether:
 
 
 def _sketch_page(styles, product, garment: str,
-                 ai_analysis: Optional[Dict[str, Any]] = None) -> List[Any]:
+                 ai_analysis: Optional[Dict[str, Any]] = None,
+                 spec: Optional[Dict[str, Any]] = None) -> List[Any]:
     story: List[Any] = []
     story.append(PageBreak())
     story.append(SectionTitle("", "Technical sketch and construction callouts", CONTENT_W,
@@ -596,7 +620,9 @@ def _sketch_page(styles, product, garment: str,
         "Schematic flat. Seam placement, placket width and collar shape must be confirmed against the "
         "approved sample; the flat is not a graded pattern and carries no seam allowance.", styles["Small"]))
 
-    callouts = flats.callouts_for(garment)
+    drafted = _confirmed_signatures(spec or {})
+    callouts = ([{"area": d["detail"], "note": d["specification"]} for d in drafted]
+                if drafted else flats.callouts_for(garment))
     story.append(_keep(SectionTitle("", "Callout list", CONTENT_W),
                        _table(["#", "Area", "Construction / quality requirement"],
                               [[f"{i + 1:02d}", c["area"], c["note"]] for i, c in enumerate(callouts)],
@@ -929,6 +955,30 @@ def _packing_page(styles, product, spec, qty: int, explicit_qty: bool = True) ->
                               ("BOTTOMPADDING", (0, 1), (-1, -1), 11)]))
     story.append(sign)
     story.append(Spacer(1, 6))
+
+    # ---- provenance: who drafted these numbers
+    provenance = (spec or {}).get("ai_provenance") or {}
+    if provenance.get("source") == "gemini":
+        reviewed = "confirmed by the merchandiser" if provenance.get("reviewed_by_user") \
+            else "NOT yet confirmed"
+        confidence = provenance.get("confidence")
+        confidence_txt = f"{round(float(confidence) * 100)}% self-reported" \
+            if isinstance(confidence, (int, float)) else "not stated"
+        bits = [
+            f"<b>Drafting provenance.</b> The construction, material, cutting and sewing values in this "
+            f"pack were drafted by {_esc(provenance.get('model') or 'a language model')}"
+            + (" from the uploaded design reference" if provenance.get("has_image") else
+               " from the written brief only")
+            + f" on {_esc(provenance.get('generated_at') or 'an unrecorded date')}, and are "
+            f"{reviewed}. Model confidence was {confidence_txt}."
+        ]
+        missing = provenance.get("cannot_determine") or []
+        if missing:
+            bits.append("The model could not determine: "
+                        + _esc(", ".join(str(m) for m in missing[:8])) + ".")
+        story.append(Paragraph(" ".join(bits), styles["Small"]))
+        story.append(Spacer(1, 4))
+
     story.append(Paragraph(
         "Starter templates are industry-typical values supplied as an editable starting point, not a "
         "buyer standard. Confirm every quantity, stitch, seam allowance, tolerance and AQL against the "
@@ -964,7 +1014,7 @@ def build_technical_pack(path: str, product: Dict[str, Any], measurements: List[
     story: List[Any] = []
     story += _cover(styles, product, spec, summary, qty, measurements, reference_image,
                     ai_analysis=ai_analysis, explicit_qty=explicit_qty)
-    story += _sketch_page(styles, product, garment, ai_analysis=ai_analysis)
+    story += _sketch_page(styles, product, garment, ai_analysis=ai_analysis, spec=spec)
     story += _bom_page(styles, product, spec, bom, qty, explicit_qty=explicit_qty)
     story += _construction_page(styles, product, spec)
     story += _measurement_page(styles, measurements, spec, explicit_qty=explicit_qty)

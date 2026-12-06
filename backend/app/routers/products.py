@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from typing import List
 from ..database import get_db
 from .. import models, schemas
 from ..auth import get_current_user
 from ..ai_service import analyze_image
+from .. import techpack_service
 
 router = APIRouter(prefix="/api/products", tags=["products"])
 
@@ -249,8 +250,6 @@ def revise_product(product_id: int, db: Session = Depends(get_db), current_user 
 # The structured tech pack lives on the product so cutting, sewing and material
 # planning survive a page reload and land in the exported PDF / Excel.
 
-from .. import techpack_service
-
 
 def _techpack_payload(product):
     spec = techpack_service.normalise(product.techpack)
@@ -309,6 +308,91 @@ def load_template(product_id: int, payload: schemas.TechpackTemplateRequest = No
     p.techpack = spec
     db.add(models.AuditLog(user_id=current_user.id, action="load_techpack_template",
                            details=f"Product {p.id}: template {spec.get('template_garment_type')}"))
+    db.commit(); db.refresh(p)
+    return _techpack_payload(p)
+
+
+@router.post("/{product_id}/techpack/ai-draft")
+async def ai_draft_tech_pack(product_id: int, brief: str = Form(""), quantity: int = Form(1000),
+                             model: str = Form(""), file: UploadFile = File(None),
+                             db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """Ask Gemini for a complete pack proposal. Nothing is persisted.
+
+    The proposal is merged over the deterministic starter template so the pack keeps a
+    full structure, and it comes back unconfirmed - the user must save it explicitly
+    through ``PUT /techpack`` or the AI-draft confirm route below.
+    """
+    from .. import gemini_service
+
+    p = _scope(db, current_user).filter(models.Product.id == product_id).first()
+    if not p:
+        raise HTTPException(404, "Product not found")
+
+    image = None
+    image_name = ""
+    if file is not None:
+        fname = (file.filename or "reference.jpg").lower()
+        ext = fname.rsplit(".", 1)[-1] if "." in fname else ""
+        if file.content_type not in ALLOWED_IMAGE_TYPES and ext not in ALLOWED_IMAGE_EXT:
+            raise HTTPException(400, "Only JPG, PNG, WEBP or GIF images are accepted")
+        image = await file.read()
+        if not image:
+            raise HTTPException(400, "Uploaded file is empty")
+        if len(image) > MAX_UPLOAD_BYTES:
+            raise HTTPException(400, "File too large (max 10 MB)")
+        image_name = file.filename or "design reference"
+
+    qty = max(1, int(quantity or 1000))
+    draft = gemini_service.draft_tech_pack(
+        {"name": p.name, "garment_type": p.garment_type, "description": p.description},
+        brief=brief, quantity=qty, image=image, image_name=image_name,
+        model=(model or "").strip() or None)
+
+    if draft.get("state") != "draft":
+        db.add(models.AuditLog(user_id=current_user.id, action="techpack_ai_draft_failed",
+                               details=f"Product {p.id}: {draft.get('reason', '')[:150]}"))
+        db.commit()
+        return draft
+
+    garment = draft.get("garment_type") or p.garment_type or "tshirt"
+    template = techpack_service.template(p.garment_type or garment, qty)
+    spec = gemini_service.merge_into_template(draft, template,
+                                              {"name": p.name}, qty)
+    db.add(models.AuditLog(user_id=current_user.id, action="techpack_ai_draft",
+                           details=f"Product {p.id}: {draft.get('model')} "
+                                   f"{len(spec.get('materials') or [])} materials"))
+    db.commit()
+
+    return {**draft, "garment_type": garment, "techpack": spec,
+            "quantity": qty,
+            "materials_plan": techpack_service.material_plan(spec, qty),
+            "production": techpack_service.production_summary(spec, qty)}
+
+
+@router.post("/{product_id}/techpack/ai-draft/confirm")
+def confirm_ai_draft(product_id: int, payload: schemas.TechpackSave,
+                     db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """Persist the reviewed draft and stamp it as human-confirmed."""
+    from .. import gemini_service
+
+    p = _scope(db, current_user).filter(models.Product.id == product_id).first()
+    if not p:
+        raise HTTPException(404, "Product not found")
+    spec = techpack_service.normalise(payload.techpack)
+    provenance = spec.get("ai_provenance")
+    if not isinstance(provenance, dict) or provenance.get("source") != "gemini":
+        raise HTTPException(400, "This draft carries no AI provenance; save it with PUT /techpack.")
+    provenance["reviewed_by_user"] = True
+    provenance["reviewed_at"] = gemini_service._now_iso()
+    provenance["reviewed_by"] = current_user.id
+    spec["ai_provenance"] = provenance
+    if spec.get("template_garment_type") is None:
+        spec["template_garment_type"] = gemini_service.normalise({}).get("garment_type") or p.garment_type
+    p.techpack = spec
+    if not p.garment_type:
+        p.garment_type = spec.get("template_garment_type") or p.garment_type
+    db.add(models.AuditLog(user_id=current_user.id, action="techpack_ai_confirm",
+                           details=f"Product {p.id}: model {provenance.get('model')}"))
     db.commit(); db.refresh(p)
     return _techpack_payload(p)
 
