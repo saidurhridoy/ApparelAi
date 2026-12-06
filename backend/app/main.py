@@ -94,11 +94,6 @@ app.include_router(users.router)
 app.include_router(admin.router)
 app.include_router(feedback.router)
 
-# Temporary verification routes, only present when DIAG_TOKEN is set in the environment.
-if os.getenv("DIAG_TOKEN"):
-    from .routers import diag
-    app.include_router(diag.router)
-
 
 class ErrorShieldMiddleware:
     """Turn any uncaught exception into a JSON 500 instead of a platform crash.
