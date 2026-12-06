@@ -201,11 +201,16 @@ class FlatFigure(Flowable):
 class Swatch(Flowable):
     """Colour chip: a filled square with the code printed under it."""
 
+    # The chip always sits this far above the baseline, whether or not a caption
+    # is printed under it, so the declared height must include it too - otherwise
+    # the square overflows its cell and paints over the table header.
+    CAPTION_H = 10.0
+
     def __init__(self, size: float, hex_value: str = "", label: str = ""):
         super().__init__()
         self.size, self.hex_value, self.label = size, hex_value, label
         self.width = size
-        self.height = size + (10 if label else 0)
+        self.height = size + self.CAPTION_H
 
     def draw(self):
         c = self.canv
@@ -219,11 +224,11 @@ class Swatch(Flowable):
         c.setFillColor(fill)
         c.setStrokeColor(RULE)
         c.setLineWidth(0.5)
-        c.rect(0, 10, self.size, self.size, stroke=1, fill=1)
+        c.rect(0, self.CAPTION_H, self.size, self.size, stroke=1, fill=1)
         if not self.hex_value:
             c.setFillColor(GREY)
             c.setFont("Helvetica", 5.4)
-            c.drawCentredString(self.size / 2, 10 + self.size / 2 - 2, "n/a")
+            c.drawCentredString(self.size / 2, self.CAPTION_H + self.size / 2 - 2, "n/a")
         if self.label:
             c.setFillColor(GREY)
             c.setFont("Helvetica", 5.8)

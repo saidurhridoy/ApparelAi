@@ -311,3 +311,18 @@ def test_garment_aliases_map_to_a_drawable_flat_and_its_callouts():
         flats.draw_pair_on(c, 20, 300, 500, 400, garment)
         c.showPage()
     c.save()
+
+
+def test_swatch_chip_never_overflows_its_own_box():
+    """The chip is drawn above the baseline, so the flowable height must cover it.
+
+    It used to declare `size` when there was no caption, and the square then painted
+    over the colourway table's header row.
+    """
+    from app.techpack_pdf import Swatch
+
+    for label in ("", "EN-6320"):
+        for size in (9, 11, 20):
+            w = Swatch(size, "#4e6b52", label)
+            assert w.height >= size + Swatch.CAPTION_H, (size, label, w.height)
+            assert w.width == size
