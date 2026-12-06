@@ -124,11 +124,12 @@ backend/
   app/gemini_service.py  full tech-pack drafting (prompt, clamp, merge, provenance)
   app/docs_service.py reportlab PDF + openpyxl Excel
   app/routers/       auth, products, calculators, documents, users, admin
-  tests/             pytest suite (23 tests)
+  tests/             pytest suite (75 tests)
 database/schema.sql  PostgreSQL DDL
 docs/                architecture, API, features, deployment, test plan, roadmap
-ci/                pytest + Next.js build on push/PR
 ```
+
+CI runs the pytest suite and a production Next.js build on every push.
 
 **Why this stack (requested stack, kept):** Next.js + FastAPI + PostgreSQL + Gemini vision
 + reportlab/openpyxl. Deviations and additions:
@@ -206,7 +207,7 @@ the product's organisation before serving the file.
 
 ```bash
 pip install -r backend/requirements.txt
-pytest backend/tests -v        # 23 tests
+pytest backend/tests -v        # 75 tests
 cd frontend && npm run build   # production build must succeed
 ```
 
@@ -218,8 +219,9 @@ isolation, plan handling, admin guard. Details in [`docs/test-plan.md`](docs/tes
 ## Deployment
 
 The app is designed to run as two pieces — an API service and a Next.js web app — against
-a managed PostgreSQL database. Operating notes (topology, environment variables, regions,
-diagnostics) are maintained privately and are not part of this repository.
+a managed PostgreSQL database. The vendor-neutral operating notes (topology, environment
+variables, regions, diagnostics) are in [`docs/deployment.md`](docs/deployment.md); where
+the app is hosted and what its domain is are not part of this repository.
 
 ## Roadmap
 
