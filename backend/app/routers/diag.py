@@ -26,7 +26,8 @@ def gemini_probe(request: Request):
         raise HTTPException(404, "Not found")
 
     key = (os.getenv("GEMINI_API_KEY") or "").strip()
-    model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+    model = (request.query_params.get("model") or os.getenv("GEMINI_MODEL")
+             or "gemini-2.5-flash").strip()
     out = {"configured": bool(key), "model": model, "key_shape": None,
            "reachable": False, "status": None, "message": None}
     if key:
