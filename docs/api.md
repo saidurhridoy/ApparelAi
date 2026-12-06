@@ -22,7 +22,7 @@ All endpoints except `/health`, `/api/health`, `/api/auth/register`, `/api/auth/
 | GET/PUT/DELETE | `/api/products/{id}` | PUT accepts name, garment_type, description, status |
 | POST | `/api/products/{id}/duplicate` | copies measurements + BOM, revision 1, "(copy)" suffix |
 | POST | `/api/products/{id}/revise` | revision +1, status → `review` |
-| POST | `/api/products/{id}/analyze` | multipart `file` (jpg/png/webp/gif ≤10 MB) → AI or dev-mode draft |
+| POST | `/api/products/{id}/analyze` | multipart `file` (jpg/png/webp/gif ≤10 MB) → AI or dev-mode draft. A downscaled JPEG of the upload is stored as `ai_analysis.reference_image` (with `reference_image_name`) for the tech pack cover |
 | POST | `/api/products/{id}/analyze/apply` | reviewed draft; whitelisted keys; sets `reviewed_by_user` |
 
 Analyze response (both modes):
@@ -102,8 +102,9 @@ Response adds `fob_per_piece`, `fob_per_piece_bdt`, `fob_per_piece_usd`,
 | DELETE | `/api/documents/{id}` | owner only |
 
 `doc_type`: `techpack_pdf` | `techpack_excel` | `bom_excel` | `measurement_excel` | `costing_excel`.
-`techpack_pdf` renders the full pack (10 sections incl. cutting, sewing bulletin, material
-requirement and sign-off); `techpack_excel` returns the same pack as a 7-sheet workbook and
+`techpack_pdf` renders the full pack (cover, front/back flats with numbered callouts, BOM,
+construction bulletin, measurement chart with sample check record, packing/QC and sign-off; the
+page count adapts to which sections have data); `techpack_excel` returns the same pack as a 7-sheet workbook and
 requires the product to have a saved pack (`400` otherwise).
 `costing_excel` requires a `costing` object; `bom_excel`/`measurement_excel` require
 `product_id`; `techpack_pdf` accepts optional `fabric` and `costing` blocks to embed.

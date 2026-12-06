@@ -74,6 +74,27 @@ ALLOWED_IMAGE_EXT = {"jpg", "jpeg", "png", "webp", "gif"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
+def _reference_thumbnail(content: bytes, max_side: int = 900) -> str | None:
+    """Small JPEG data URL kept on the product so the tech pack cover can show the
+    uploaded design reference. Downscaled on purpose: the pack is a document, and a
+    multi-MB phone photo would bloat every export. Returns None if the file cannot
+    be read as an image - the pack then falls back to the drawn flat."""
+    try:
+        import base64
+        import io
+        from PIL import Image
+
+        img = Image.open(io.BytesIO(content))
+        img = img.convert("RGB")
+        img.thumbnail((max_side, max_side), Image.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=82, optimize=True)
+        data = base64.b64encode(buf.getvalue()).decode("ascii")
+        return f"data:image/jpeg;base64,{data}"
+    except Exception:
+        return None
+
+
 @router.post("/{product_id}/analyze")
 async def analyze(product_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     """Upload a design reference. Stores the AI/dev-mode draft on the product for human review."""
@@ -93,6 +114,11 @@ async def analyze(product_id: int, file: UploadFile = File(...), db: Session = D
         raise HTTPException(400, "File too large (max 10 MB)")
 
     result = analyze_image(content, fname)
+    thumb = _reference_thumbnail(content)
+    if thumb:
+        # kept outside the AI result so a later "apply" cannot drop it
+        result["reference_image"] = thumb
+        result["reference_image_name"] = (file.filename or "design reference")[:120]
     p.ai_analysis = result
     db.add(models.AuditLog(user_id=current_user.id, action="analyze_image",
                            details=f"Product {p.id}: mode={result.get('mode')}"))
@@ -192,6 +218,9 @@ def apply_ai_analysis(product_id: int, payload: dict, db: Session = Depends(get_
                "styling_notes", "observations", "cannot_determine", "confidence", "warning",
                "suggested_measurements", "reviewed_by_user", "reviewed_at", "confirmed_garment_type")
     clean = {k: v for k, v in payload.items() if k in allowed}
+    previous = p.ai_analysis or {}
+    if previous.get("reference_image") and "reference_image" not in clean:
+        clean["reference_image"] = previous["reference_image"]
     clean["reviewed_by_user"] = True
     if clean.get("confirmed_garment_type"):
         p.garment_type = str(clean["confirmed_garment_type"])[:60]

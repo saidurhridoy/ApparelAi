@@ -639,57 +639,12 @@ def generate_techpack_doc_pdf(product: Dict[str, Any], measurements: List[Dict],
                               techpack: Dict[str, Any], output_path: str,
                               ai_analysis: Dict[str, Any] = None, fabric: Dict[str, Any] = None,
                               costing: Dict[str, Any] = None):
-    """Full technical pack PDF (cover, cutting, sewing, finishing, materials)."""
-    from . import techpack_service as tp
+    """Reference-style technical pack: cover, flats with callouts, BOM, construction,
+    measurements, packing and sign-off. Rendered by :mod:`app.techpack_pdf`."""
+    from .techpack_pdf import build_technical_pack
 
-    styles = _styles()
-    spec = tp.normalise(techpack)
-    summary = spec.get("summary") or {}
-    doc = SimpleDocTemplate(output_path, pagesize=A4, topMargin=15 * mm, bottomMargin=16 * mm,
-                            leftMargin=13 * mm, rightMargin=13 * mm,
-                            title=f"Tech Pack - {summary.get('style_name') or product.get('name', 'Untitled')}",
-                            author="AI Merchandiser BD")
-    story: List[Any] = []
-    story.append(Paragraph("AI MERCHANDISER BD · TECHNICAL PACK", styles["Brand"]))
-    _techpack_story(story, styles, product, techpack, measurements)
-
-    # optional calculation blocks, appended only when the caller supplies them
-    if fabric:
-        story.append(Paragraph("10 · Fabric consumption check", styles["Heading3"]))
-        story.append(_table([["Item", "Value"],
-                             ["Method", _cell(fabric.get("method"))],
-                             ["Total pieces", _cell(fabric.get("total_pieces"))],
-                             ["Required with wastage",
-                              f"{_cell(fabric.get('required_kg'))} kg / {_cell(fabric.get('required_m'))} m"],
-                             ["Required yards", _cell(fabric.get("required_yards"))]],
-                            col_widths=[70 * mm, 110 * mm], font_size=7.5))
-        story.append(Spacer(1, 3 * mm))
-    if costing:
-        story.append(Paragraph("11 · Costing summary", styles["Heading3"]))
-        cur = costing.get("currency", "")
-        story.append(_table([["Cost element", f"Amount ({cur})"],
-                             ["FOB per piece", _cell(costing.get("fob_per_piece"))],
-                             ["FOB total (order)", _cell(costing.get("fob_total"))]],
-                            col_widths=[90 * mm, 90 * mm], font_size=7.5))
-        story.append(Spacer(1, 3 * mm))
-
-    story.append(Paragraph(
-        "This tech pack was produced from data entered in AI Merchandiser BD. Verify all measurements, "
-        "fabric quality, stitch densities and costing against an approved sample before bulk production.",
-        styles["Meta"]))
-
-    def _footer(canvas, document):
-        canvas.saveState()
-        canvas.setFont("Helvetica", 7.5)
-        canvas.setFillColor(GREY)
-        canvas.drawString(13 * mm, 9 * mm,
-                          f"AI Merchandiser BD · {_cell(summary.get('style_no') or product.get('name'))} "
-                          f"· Rev {_cell(product.get('revision', 1))}")
-        canvas.drawRightString(A4[0] - 13 * mm, 9 * mm, f"Page {document.page}")
-        canvas.restoreState()
-
-    doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
-    return output_path
+    return build_technical_pack(output_path, product, measurements, bom, techpack,
+                                ai_analysis=ai_analysis, fabric=fabric, costing=costing)
 
 
 def generate_techpack_workbook(product: Dict[str, Any], measurements: List[Dict], techpack: Dict[str, Any],

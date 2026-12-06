@@ -63,7 +63,14 @@ export default function ProductDetail() {
         <div className="bg-white border rounded-lg p-5 mt-4 text-sm">
           <h2 className="font-semibold">Stored design analysis</h2>
           <p className="text-xs text-slate-500 mt-1">Mode: {p.ai_analysis.mode} · human reviewed: {p.ai_analysis.reviewed_by_user ? "yes" : "no"}</p>
-          <pre className="text-xs bg-slate-50 rounded p-3 mt-2 overflow-auto">{JSON.stringify(p.ai_analysis, null, 2)}</pre>
+          {p.ai_analysis.reference_image && (
+            <div className="mt-3 flex items-start gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.ai_analysis.reference_image} alt="Uploaded design reference" className="w-28 h-28 object-contain border rounded bg-slate-50" />
+              <p className="text-xs text-slate-500 max-w-xs">This photo goes on the tech pack cover. It is stored as a downscaled JPEG, not the original upload.</p>
+            </div>
+          )}
+          <pre className="text-xs bg-slate-50 rounded p-3 mt-2 overflow-auto max-h-72">{JSON.stringify({ ...p.ai_analysis, reference_image: p.ai_analysis.reference_image ? "[stored image]" : undefined }, null, 2)}</pre>
         </div>
       )}
     </div>

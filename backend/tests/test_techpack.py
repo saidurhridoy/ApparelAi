@@ -142,3 +142,154 @@ def test_techpack_excel_requires_a_pack():
     pid = _product(h, "tshirt")
     r = client.post("/api/documents/generate", json={"product_id": pid, "doc_type": "techpack_excel"}, headers=h)
     assert r.status_code == 400
+
+
+# ---------------------------------------------------------------- PDF layout
+def _pdf_pages(path):
+    import pypdf
+    return [p.extract_text() or "" for p in pypdf.PdfReader(path).pages]
+
+
+def test_techpack_pdf_is_a_multi_page_reference_document(tmp_path):
+    """The exported pack must be the full document, not a one-line summary."""
+    from app.techpack_pdf import build_technical_pack
+
+    spec = tp.template("polo", 1000)
+    measurements = [{"point_of_measure": "Chest", "size": s, "value_cm": 52 + i,
+                     "tolerance_cm": 1.0} for i, s in enumerate(["S", "M", "L"])]
+    out = tmp_path / "pack.pdf"
+    build_technical_pack(str(out), {"name": "Polo", "garment_type": "polo", "revision": 2},
+                         measurements, [], spec)
+
+    pages = _pdf_pages(str(out))
+    assert len(pages) >= 5, "cover + sketch + BOM + construction + measurements expected"
+    text = "\n".join(pages)
+    for needle in ("TECHNICAL PACK", "FRONT", "BACK", "BILL OF MATERIALS",
+                   "MEASUREMENT CHART", "APPROVAL AND SIGN-OFF"):
+        assert needle in text, needle
+    # page numbering must show the real total, not "of 1"
+    assert f"Page 1 of {len(pages)}" in pages[0]
+    assert f"Page {len(pages)} of {len(pages)}" in pages[-1]
+
+
+def test_techpack_pdf_says_not_provided_instead_of_inventing(tmp_path):
+    from app.techpack_pdf import build_technical_pack
+
+    out = tmp_path / "blank.pdf"
+    build_technical_pack(str(out), {"name": "Blank", "garment_type": "shirt", "revision": 1},
+                         [], [], {})
+    text = "\n".join(_pdf_pages(str(out)))
+    assert "not provided" in text
+    assert "No measurements entered" in text
+    # nothing may be presented as a measured value
+    assert "0.0 ±" not in text
+
+
+def test_techpack_pdf_embeds_the_uploaded_reference_image(tmp_path):
+    import base64
+    import io
+
+    from PIL import Image
+
+    from app.techpack_pdf import build_technical_pack
+
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 90), (200, 40, 40)).save(buf, format="PNG")
+    data_url = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    out = tmp_path / "with_image.pdf"
+    build_technical_pack(str(out), {"name": "Shirt", "garment_type": "shirt", "revision": 1},
+                         [], [], tp.template("shirt", 200),
+                         ai_analysis={"reference_image": data_url,
+                                      "reference_image_name": "front.png",
+                                      "mode": "development"})
+    reader_pages = _pdf_pages(str(out))
+    assert "front.png" in reader_pages[0]
+    # an embedded image means the cover page is heavier than a text-only one
+    assert len(open(out, "rb").read()) > 20_000
+
+
+def test_cover_falls_back_to_a_drawn_flat_without_an_upload(tmp_path):
+    from app.techpack_pdf import build_technical_pack
+
+    out = tmp_path / "no_image.pdf"
+    build_technical_pack(str(out), {"name": "Shirt", "garment_type": "shirt", "revision": 1},
+                         [], [], {})
+    first = _pdf_pages(str(out))[0]
+    assert "Drawn flat" in first
+
+
+# ---------------------------------------------------------------- API end to end
+def test_upload_stores_a_downscaled_reference_image():
+    import io
+
+    from PIL import Image
+
+    from tests.conftest import client
+
+    h = _auth("uploader@example.com")
+    pid = _product(h, "tshirt")
+    buf = io.BytesIO()
+    Image.new("RGB", (2400, 1600), (20, 120, 200)).save(buf, format="JPEG")
+    resp = client.post(f"/api/products/{pid}/analyze",
+                       files={"file": ("ref.jpg", buf.getvalue(), "image/jpeg")}, headers=h)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["reference_image"].startswith("data:image/jpeg;base64,")
+    # downscaled, not the original multi-MB upload
+    assert len(body["reference_image"]) < 900_000
+
+    product = client.get(f"/api/products/{pid}", headers=h).json()
+    assert product["ai_analysis"]["reference_image"] == body["reference_image"]
+
+
+def test_apply_analysis_keeps_the_stored_reference_image():
+    from tests.conftest import client
+
+    h = _auth("keeper@example.com")
+    pid = _product(h, "polo")
+    stored = client.get(f"/api/products/{pid}", headers=h).json()
+    # simulate a saved reference from an earlier upload
+    from tests.conftest import TestingSession
+    from app import models
+
+    db = TestingSession()
+    row = db.query(models.Product).filter(models.Product.id == pid).first()
+    row.ai_analysis = {"mode": "vision", "reference_image": "data:image/jpeg;base64,AAAA"}
+    db.commit()
+    db.close()
+
+    resp = client.post(f"/api/products/{pid}/analyze/apply",
+                       json={"mode": "vision", "components_detected": ["collar"]}, headers=h)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["ai_analysis"]["reference_image"] == "data:image/jpeg;base64,AAAA"
+    assert resp.json()["ai_analysis"]["reviewed_by_user"] is True
+
+
+def test_generated_techpack_download_is_the_multi_page_pdf():
+    from tests.conftest import client
+
+    h = _auth("exporter@example.com")
+    pid = _product(h, "trouser")
+    template = client.post(f"/api/products/{pid}/techpack/template", json={"quantity": 800}, headers=h)
+    assert template.status_code == 200, template.text
+    body = template.json()
+    spec = body.get("techpack") or body
+    saved = client.put(f"/api/products/{pid}/techpack", json={"techpack": spec}, headers=h)
+    assert saved.status_code in (200, 201), saved.text
+
+    gen = client.post("/api/documents/generate",
+                      json={"doc_type": "techpack_pdf", "product_id": pid}, headers=h)
+    assert gen.status_code == 200, gen.text
+    doc_id = gen.json()["id"]
+
+    pdf = client.get(f"/api/documents/{doc_id}/download", headers=h)
+    assert pdf.status_code == 200
+    import io
+
+    import pypdf
+    reader = pypdf.PdfReader(io.BytesIO(pdf.content))
+    assert len(reader.pages) >= 5
+    text = "\n".join((p.extract_text() or "") for p in reader.pages)
+    assert "TECHNICAL PACK" in text and "FRONT" in text and "BACK" in text
+    assert "Page 1 of" in text

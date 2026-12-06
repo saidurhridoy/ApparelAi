@@ -237,6 +237,57 @@ export function TechPackEditor({ productId }: { productId: string }) {
               </div>
               <p className="text-xs text-slate-600 mt-2">Order total: <strong>{qty.toLocaleString()} pcs</strong></p>
             </div>
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-medium text-sm">Colourways</h3>
+                  <p className="text-xs text-slate-500">
+                    Colour name, Pantone / lab-dip code and allocation. These print on the tech pack cover with a
+                    swatch chip; the hex value only drives the chip colour, never the bulk shade.
+                  </p>
+                </div>
+                <button className="text-sm px-3 py-1.5 border rounded"
+                        onClick={() => update({ colorways: [...(spec.colorways || []), { name: "", code: "", qty: 0, hex: "", notes: "" }] })}>
+                  + Add colour
+                </button>
+              </div>
+              {(spec.colorways || []).length > 0 && (
+                <div className="mt-3 space-y-2 text-sm">
+                  {(spec.colorways || []).map((c: any, i: number) => {
+                    const setC = (patch: any) => update({
+                      colorways: (spec.colorways || []).map((row: any, j: number) => (j === i ? { ...row, ...patch } : row)),
+                    });
+                    const removeC = () => update({ colorways: (spec.colorways || []).filter((_: any, j: number) => j !== i) });
+                    return (
+                      <div key={i} className="grid sm:grid-cols-12 gap-2 items-end border rounded p-2">
+                        <label className="sm:col-span-3 flex flex-col gap-1">
+                          <span className="text-xs text-slate-500">Colour</span>
+                          <input className="border p-2 rounded" value={c.name ?? ""} onChange={(e) => setC({ name: e.target.value })} />
+                        </label>
+                        <label className="sm:col-span-3 flex flex-col gap-1">
+                          <span className="text-xs text-slate-500">Pantone / code</span>
+                          <input className="border p-2 rounded" value={c.code ?? ""} onChange={(e) => setC({ code: e.target.value })} />
+                        </label>
+                        <label className="sm:col-span-2 flex flex-col gap-1">
+                          <span className="text-xs text-slate-500">Qty (pcs)</span>
+                          <input type="number" className="border p-2 rounded" value={c.qty ?? ""} onChange={(e) => setC({ qty: n(e.target.value) })} />
+                        </label>
+                        <label className="sm:col-span-1 flex flex-col gap-1">
+                          <span className="text-xs text-slate-500">Chip</span>
+                          <input type="color" className="border p-1 rounded h-9" value={c.hex || "#cccccc"} onChange={(e) => setC({ hex: e.target.value })} />
+                        </label>
+                        <label className="sm:col-span-2 flex flex-col gap-1">
+                          <span className="text-xs text-slate-500">Placement / notes</span>
+                          <input className="border p-2 rounded" value={c.notes ?? ""} onChange={(e) => setC({ notes: e.target.value })} />
+                        </label>
+                        <button onClick={removeC} className="sm:col-span-1 text-xs px-2 py-2 border rounded text-red-700">Remove</button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </>
         )}
 
