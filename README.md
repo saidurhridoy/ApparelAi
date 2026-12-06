@@ -1,15 +1,11 @@
 # AI Merchandiser BD
 
-**Project home / public URL:** <https://github.com/saidurhridoy/ApparelAi>
-
 A functional, organisation-aware web application for the Bangladesh garment industry:
 AI-assisted tech pack generation, deterministic fabric consumption, deterministic FOB
 costing, and professional PDF/Excel document exports.
 
-> **Status:** MVP completed and tested locally. The Python test suite passes
-> (`pytest backend/tests` → 23 passed) and the Next.js production build succeeds.
-> The public URL for this project is the GitHub repository above — no hosted
-> deployment exists yet, and no payment or billing has been activated.
+> **Status:** MVP tested (full Python suite + production build). No payment or billing
+> has been activated.
 
 ---
 
@@ -99,6 +95,7 @@ Copy `.env.example`. Nothing is required except `SECRET_KEY` in production.
 | `SECRET_KEY` | JWT signing key (**must** be changed in production) |
 | `DATABASE_URL` | `sqlite:///./app.db` by default; PostgreSQL URL in production |
 | `CORS_ORIGINS` | comma-separated allowed origins |
+| `CORS_PREVIEW_REGEX` | optional regex for wildcard origins (unset by default) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | token lifetime (default 1440) |
 | `DOCUMENTS_DIR` | where generated files are written |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | per-IP limiter |
@@ -130,7 +127,7 @@ backend/
   tests/             pytest suite (23 tests)
 database/schema.sql  PostgreSQL DDL
 docs/                architecture, API, features, deployment, test plan, roadmap
-.github/workflows/ci.yml  pytest + Next.js build on push/PR
+ci/                pytest + Next.js build on push/PR
 ```
 
 **Why this stack (requested stack, kept):** Next.js + FastAPI + PostgreSQL + Gemini vision
@@ -220,8 +217,9 @@ isolation, plan handling, admin guard. Details in [`docs/test-plan.md`](docs/tes
 
 ## Deployment
 
-See [`docs/deployment.md`](docs/deployment.md) — Render/Railway (backend) + Vercel
-(frontend) + Neon/Supabase (PostgreSQL), all on free tiers. **Nothing has been deployed.**
+The app is designed to run as two pieces — an API service and a Next.js web app — against
+a managed PostgreSQL database. Operating notes (topology, environment variables, regions,
+diagnostics) are maintained privately and are not part of this repository.
 
 ## Roadmap
 

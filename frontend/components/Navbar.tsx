@@ -36,7 +36,6 @@ export default function Navbar() {
           {user && LINKS.map(l => link(l.href, l.label))}
           {!user && link("/pricing", "Pricing")}
           {user?.role === "super_admin" && link("/admin", "Admin")}
-          <a href="https://github.com/saidurhridoy/ApparelAi" target="_blank" rel="noreferrer" className="px-2 py-1 rounded text-slate-600 hover:text-teal-700">GitHub</a>
         </nav>
         <div className="flex items-center gap-2 text-sm">
           {user ? (

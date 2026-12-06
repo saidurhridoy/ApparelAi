@@ -19,11 +19,12 @@ def _make_engine():
             connect_args={"check_same_thread": False},
             poolclass=StaticPool if ":memory:" in DATABASE_URL else None,
         )
-    # Serverless (Vercel/Lambda): a warm function handles many requests, so keeping a
+    # Serverless: a warm function handles many requests, so keeping a
     # tiny pool is what makes the difference between a 2 ms query and a 2 s TLS
     # connect to the pooler. Opening a fresh connection per request was adding ~2 s
     # to every call and pushing the web proxy hop past the gateway timeout
     # (FUNCTION_INVOCATION_FAILED in the browser).
+    # Platform-provided markers tell us we are running inside a serverless function.
     serverless = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
     kwargs = dict(pool_pre_ping=True, pool_recycle=1800)
     if serverless:

@@ -136,7 +136,7 @@ Throttle: 5 submissions per IP per 10 minutes. `category` must be one of
 `general, bug, idea, pricing, complaint, praise`.
 
 ## Health
-`GET /health` and `GET /api/health` → `{"status","service","ai_mode","cors_origins","build","db":{"ok","driver","latency_ms"}}`.
+`GET /health` and `GET /api/health` → `{"status","service","ai_mode","ai_model","cors":{"origins","preview_regex"},"build","db":{"ok","driver","latency_ms"}}`. Hostnames and origins are never echoed.
 `build` is the deployed commit, so a stale deployment is visible at a glance.
 
 `GET /api/health/db` → the `db` object on its own.

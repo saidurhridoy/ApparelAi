@@ -1,119 +1,80 @@
-# Deployment
+# Operating the app
 
-The app is **live** on Vercel with a Supabase Postgres database.
+This repository stays deliberately quiet about where the app is hosted and what the public
+domain is. That information is not needed to run the code and is not shared here.
 
-| Piece | URL / resource |
-|---|---|
-| Web app (public) | https://ai-merchandiser-bd.vercel.app |
-| API (public) | https://ai-merchandiser-bd-api.vercel.app |
-| API docs | https://ai-merchandiser-bd-api.vercel.app/docs |
-| Source | https://github.com/saidurhridoy/ApparelAi |
-| Database | Supabase project `ai-merchandiser-bd` (`somfbdvsjfrynobuzphf`), ap-southeast-1 |
+## Shape of a deployment
 
-## Topology
+Two pieces, both stateless:
 
-Two Vercel projects deploy from the same repo and branch:
-
-| Vercel project | Root directory | Framework |
+| Piece | What it is | How it is configured |
 |---|---|---|
-| `ai-merchandiser-bd` | `frontend` | Next.js |
-| `ai-merchandiser-bd-api` | `backend` | FastAPI (`backend/index.py` exports `app`) |
+| API | the FastAPI application in `backend/` (entrypoint `backend/index.py` exports `app`) | environment variables only |
+| Web | the Next.js application in `frontend/` | environment variables only |
+| Database | any managed PostgreSQL | `DATABASE_URL` |
 
-The browser only talks to the web app. Every `/api/*` call is forwarded to the API
-project by the route handler `frontend/app/api/[...path]/route.ts`, so the UI stays
-same-origin and CORS never enters the picture.
+The browser only ever talks to the web app. The route handler
+`frontend/app/api/[...path]/route.ts` forwards every `/api/*` request to the API, so the UI
+stays same-origin and CORS never enters the picture.
 
-**Do not replace that handler with a `next.config.js` rewrite.** A rewrite hands the
-hop to the platform proxy; when the backend answers slowly the browser receives an
-HTML `FUNCTION_INVOCATION_FAILED` page with no JSON, and the UI can only say "a
-server error has occurred". The route handler passes the backend status and headers
-through untouched and turns a failed hop into a readable JSON 502.
+**Do not replace that handler with a `next.config.js` rewrite.** A rewrite hands the hop to
+the platform proxy; when the backend answers slowly the browser receives an HTML crash page
+with no JSON, and the UI can only say "a server error has occurred". The route handler
+passes the backend status and headers through untouched and turns a failed hop into a
+readable JSON 502.
 
 ## Environment variables
 
-`ai-merchandiser-bd-api`
-| Key | Value |
+API
+
+| Key | Purpose |
 |---|---|
-| `DATABASE_URL` | `postgresql://postgres.<ref>:<password>@aws-1-<region>.pooler.supabase.com:6543/postgres?sslmode=require` (transaction pooler) |
+| `DATABASE_URL` | PostgreSQL URL with `sslmode=require`; the pooled URL is preferred for serverless |
 | `SECRET_KEY` | random 48-byte URL-safe string (encrypted) |
-| `CORS_ORIGINS` | comma-separated extra origins (optional) |
-| `RATE_LIMIT_REQUESTS` | requests per IP per window, default `120` |
+| `CORS_ORIGINS` | comma-separated extra origins, only needed if the API is called cross-origin |
+| `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | per-IP limiter |
 | `GEMINI_API_KEY` | optional; Google AI Studio key. Without it the UI reports AI in development mode and drafting is unavailable |
 | `GEMINI_MODEL` | optional; defaults to `gemini-3.5-flash-lite` (auto-falls back if Google retires it) |
-| `AUTO_CREATE_SCHEMA` | `1` to create missing tables on boot; **unset on Vercel** (see below) |
-| `DIAGNOSTIC_KEY` | optional; enables `GET /api/health/selfcheck` and `POST /api/health/schema`. Leave it **unset** unless you are diagnosing an incident |
+| `DOCUMENTS_DIR` | where generated PDFs/Excel are written; must be a writable path |
+| `AUTO_CREATE_SCHEMA` | `1` to create missing tables on boot; leave unset on an ephemeral filesystem |
+| `DIAGNOSTIC_KEY` | optional; enables the self-check routes. Leave it **unset** unless you are diagnosing an incident |
 
-`ai-merchandiser-bd`
-| Key | Value |
+Web
+
+| Key | Purpose |
 |---|---|
-| `BACKEND_URL` | `https://ai-merchandiser-bd-api.vercel.app` — must be the **public** API domain, not a per-deployment `*-<hash>-*.vercel.app` host |
+| `BACKEND_URL` | the **stable public** API origin, not a per-deployment preview host |
 | `NEXT_PUBLIC_API_URL` | empty (the `/api` proxy is used) |
 | `DIAGNOSTIC_KEY` | optional; the same value as the API, enables `GET /api/diag` |
 
 ## Serverless notes
 
-* **Both projects run in `sin1`** (`backend/vercel.json`, `frontend/vercel.json`),
-  the region of the Supabase pooler. Running them in the default `iad1` made every
-  request pay a ~2 s US East -> Singapore hop twice (web -> API, API -> database),
-  which is what pushed product creation past the gateway limit.
-* `backend/app/database.py` normalises `postgres://` / `postgresql://` to the
-  `psycopg` driver and keeps a **small pool** (`pool_size=2`) in a warm serverless
-  instance, so the TLS handshake to the pooler is paid once per instance rather
-  than on every request.
-* **Nothing touches the database while the function is importing.** A connect or a
-  `CREATE TABLE` during module init makes the function fail to load, and the
-  platform reports that as an opaque `FUNCTION_INVOCATION_FAILED` for whichever
-  request happened to be first - the intermittent crash users saw. Schema work is
-  `database.ensure_schema()` (never raises) and is opt-in on serverless.
-* Generated PDFs/XLSX are written to `/tmp` **and** stored in Postgres
-  (`document_files.data`), so downloads survive a cold start or a fresh instance.
-  `GET /api/documents/{id}/download` serves the disk copy when present and falls
-  back to the database.
-* The canonical DDL lives in `database/schema.sql` and matches the live schema. To
-  apply it to a deployment, run it as a Supabase migration, or set
-  `AUTO_CREATE_SCHEMA=1`, or call `POST /api/health/schema?key=<DIAGNOSTIC_KEY>`.
+* **Run both pieces in one region, next to the database.** Splitting them across regions
+  made every request pay two trans-continental hops, which is what pushed product creation
+  past the gateway limit. Region pins live in the per-service config files at the
+  root of `backend/` and `frontend/`.
+* `backend/app/database.py` normalises `postgres://` / `postgresql://` to the `psycopg`
+  driver and keeps a **small pool** (`pool_size=2`) in a warm serverless function.
+* Documents are written to a temporary directory when the filesystem is read-only; the
+  database row is the source of truth and the file is re-rendered on download.
 
-## Diagnosing a live incident
+## Schema
 
-| Question | Where to look |
+The schema is created by SQLAlchemy metadata on first boot when `AUTO_CREATE_SCHEMA` is on.
+For a managed database, apply `database/schema.sql` (or let the app create it once, then
+turn the flag off). If the platform is ephemeral, never rely on boot-time creation alone.
+
+## Health and diagnostics
+
+| Question | How to answer it |
 |---|---|
-| Is the database reachable, and how fast? | `GET https://ai-merchandiser-bd-api.vercel.app/health` -> `db.ok`, `db.latency_ms` (single-digit ms when healthy) |
-| Does the whole browser flow work through the public web origin? | `GET https://ai-merchandiser-bd.vercel.app/api/diag?key=<DIAGNOSTIC_KEY>` - unauthenticated write -> JSON 401, register, login, create product, read back; it deletes what it created and reports every step with status and timing |
-| Does the API work on its own, bypassing the web proxy? | `GET /api/health/selfcheck?key=<DIAGNOSTIC_KEY>` |
-| Which user request broke? | the JSON 500 body carries `error_ref` (8 chars) and `path`; the same ref is in the function log |
+| Is the API up, and which build? | `GET /api/health` -> `status`, `build`, `db.ok`, `db.latency_ms` |
+| Is the database reachable, and how fast? | the same response, or `GET /api/health/db` |
+| Does the whole browser flow work end to end? | `GET /api/diag?key=<DIAGNOSTIC_KEY>` — it runs register, login, create, read back and delete through the public origin and reports every step |
 
-## Database
+Both diagnostic routes answer "Not found" unless `DIAGNOSTIC_KEY` is set and matches.
 
-Supabase project `ai-merchandiser-bd`, region `ap-southeast-1`. The schema was applied
-as a migration; `database/schema.sql` is the source of truth. Ten tables:
-`organizations`, `users`, `products`, `measurements`, `bom_items`, `documents`,
-`document_files`, `subscriptions`, `feedback`, `audit_logs`.
+## Database backups
 
-## Bootstrap the super admin
-
-The live database already has one:
-`admin@aimerchandiserbd.com` / `AdminPass123!` (role `super_admin`, change the password
-after the first login). To create another:
-
-```
-cd backend && python create_super_admin.py you@example.com 'strong-password' "Your Name"
-```
-
-## Local development
-
-```
-cd backend && pip install -r requirements.txt && uvicorn app.main:app --reload
-cd frontend && npm install && npm run dev      # BACKEND_URL defaults to localhost:8000
-```
-
-Local dev uses SQLite automatically when `DATABASE_URL` is unset.
-
-## Post-deploy checks
-
-1. `GET /health` → `{"status":"ok","service":"ai-merchandiser-bd","ai_mode":"development"}`.
-2. `GET /api/users/plans` → every plan priced `0` and labelled **Free**.
-3. Register → login → create product → add measurement → generate Tech Pack PDF.
-4. Run fabric and costing calculators; export Excel; download the file twice (the
-   second read comes from Postgres).
-5. Submit feedback without signing in → appears in the admin inbox.
-6. Confirm a second account cannot open the first account's product or document.
+Take a logical dump on a schedule (`pg_dump`), keep it off the platform, and test a restore
+by loading it into a throwaway database and running the test suite against it.

@@ -21,10 +21,10 @@ document generation, AI dev-mode guarantees, organisation isolation, plans, admi
 Manual QA checklist in `docs/test-plan.md`. CI workflow runs tests + typecheck + build.
 
 ## Phase 6 — Deployment ⛔ blocked on approval (#1)
-Render/Railway + Vercel + Neon free tier, production `SECRET_KEY`, persistent storage
+Production `SECRET_KEY`, persistent document storage and a managed PostgreSQL instance
 for documents, custom domain, post-deploy smoke test.
 
-## Post-MVP backlog (GitHub issues)
+## Post-MVP backlog
 | # | Item |
 |---|---|
 | 1 | Deploy MVP: backend + frontend + PostgreSQL (needs approval) |

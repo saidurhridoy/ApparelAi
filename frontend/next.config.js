@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
-// BACKEND_URL must point at the deployed API (e.g. https://ai-merchandiser-bd-api.vercel.app).
+// BACKEND_URL must point at the stable public API origin of your deployment.
 // Serverless functions cannot reach another project over localhost.
 const nextConfig = {
   reactStrictMode: true,

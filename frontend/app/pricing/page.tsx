@@ -71,7 +71,6 @@ export default function Pricing() {
           <li>• If paid tiers are introduced later, you will be told before anything changes and nothing will be charged automatically.</li>
         </ul>
         {!user && <p className="mt-3 text-sm"><Link href="/register" className="text-teal-700 underline">Create a free account</Link> to keep your plan choice.</p>}
-        <p className="mt-3 text-xs text-slate-500">Source code and project home: <a href="https://github.com/saidurhridoy/ApparelAi" target="_blank" rel="noreferrer" className="text-teal-700 underline">github.com/saidurhridoy/ApparelAi</a></p>
       </div>
     </div>
   );

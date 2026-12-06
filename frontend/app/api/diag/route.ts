@@ -30,9 +30,10 @@ export async function GET(req: NextRequest) {
   }
 
   // Talk to ourselves over the public origin so the request goes down exactly the
-  // path a browser uses (edge -> Next route handler -> API).
-  const origin = process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  // path a browser uses (edge -> Next route handler -> API). PUBLIC_ORIGIN is an
+  // optional override for environments where the inbound host is a preview alias.
+  const origin = process.env.PUBLIC_ORIGIN
+    ? process.env.PUBLIC_ORIGIN.replace(/\/+$/, "")
     : req.nextUrl.origin;
 
   const steps: Step[] = [];

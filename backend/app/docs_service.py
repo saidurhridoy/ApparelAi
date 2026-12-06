@@ -27,7 +27,7 @@ from openpyxl.utils import get_column_letter
 def _default_documents_dir() -> str:
     """Pick a writable directory.
 
-    Vercel (and most serverless hosts) mount the project read-only and only allow
+    Serverless hosts mount the project read-only and only allow
     writes under /tmp, so we fall back there. Files are additionally persisted in the
     database by the documents router, so /tmp being ephemeral does not lose them.
     """

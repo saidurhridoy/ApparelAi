@@ -24,7 +24,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="max-w-7xl mx-auto px-4 py-6 text-xs text-slate-500 flex flex-wrap gap-x-6 gap-y-2 justify-between">
               <span>© {new Date().getFullYear()} AI Merchandiser BD · Built for the Bangladesh garment industry</span>
               <span className="flex flex-wrap gap-4">
-                <a href="https://github.com/saidurhridoy/ApparelAi" target="_blank" rel="noreferrer" className="hover:text-teal-700">GitHub</a>
                 <Link href="/pricing" className="hover:text-teal-700">Plans (all free)</Link>
                 <Link href="/calculators/fabric" className="hover:text-teal-700">Fabric calculator</Link>
                 <Link href="/calculators/costing" className="hover:text-teal-700">Costing calculator</Link>

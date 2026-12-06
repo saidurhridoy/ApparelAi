@@ -122,7 +122,7 @@ class Feedback(Base):
 class DocumentFile(Base):
     """Durable copy of a generated file.
 
-    Serverless hosts (Vercel) have a read-only filesystem apart from /tmp, and /tmp is
+    Serverless hosts have a read-only filesystem apart from /tmp, and /tmp is
     per-instance and wiped between invocations. Keeping the bytes in the database means a
     document the user generated is still downloadable later, with no extra service.
     `documents.file_path` remains the fast path when a real disk/volume is available.

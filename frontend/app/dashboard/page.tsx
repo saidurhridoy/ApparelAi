@@ -39,14 +39,13 @@ export default function Dashboard() {
         <Link href="/products/new" className="px-4 py-2 bg-teal-700 text-white rounded text-sm">+ New product</Link>
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
         {[
           ["Products", products === null ? "—" : products.length, "/library"],
           ["Documents", docs.length, "/documents"],
           ["Plan", sub?.plan ?? "free", "/pricing"],
-          ["Project", "GitHub", "https://github.com/saidurhridoy/ApparelAi"],
         ].map(([label, value, href]: any) => (
-          <Link key={label} href={href} className="bg-white p-4 rounded-lg border shadow-sm hover:border-teal-500" target={label === "Project" ? "_blank" : undefined} rel={label === "Project" ? "noreferrer" : undefined}>
+          <Link key={label} href={href} className="bg-white p-4 rounded-lg border shadow-sm hover:border-teal-500">
             <div className="text-xs uppercase tracking-wide text-slate-500">{label}</div>
             <div className="text-xl font-semibold mt-1 capitalize">{String(value)}</div>
           </Link>

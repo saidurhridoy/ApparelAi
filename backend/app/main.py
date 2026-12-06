@@ -43,10 +43,12 @@ def db_status() -> dict:
 
 # --- CORS ---------------------------------------------------------------
 # Browser traffic normally goes same-origin through the Next.js /api proxy, so CORS
-# is a safety net rather than the main path. Sandbox preview hosts
-# (https://<port>-<sandbox>.e2b.app) and localhost are allowed out of the box;
-# add production domains to CORS_ORIGINS.
-PREVIEW_ORIGIN_REGEX = r"^https://[a-z0-9-]+\.e2b\.app$"
+# is a safety net rather than the main path. Local development and the optional
+# preview-origin regex are allowed; production origins go in CORS_ORIGINS.
+# Neither list is echoed by /health: the public endpoints should not advertise where
+# the app is hosted.
+_PREVIEW_REGEX_ENV = os.getenv("CORS_PREVIEW_REGEX", "").strip()
+PREVIEW_ORIGIN_REGEX = _PREVIEW_REGEX_ENV or None
 _configured_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 allow_origins = list(dict.fromkeys([
     "http://localhost:3000",
@@ -158,8 +160,7 @@ def health():
         "ai_mode": "gemini" if os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
                    else "development",
         "ai_model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
-        "cors_origins": allow_origins,
-        "cors_preview_regex": PREVIEW_ORIGIN_REGEX,
+        "cors": {"origins": len(allow_origins), "preview_regex": bool(PREVIEW_ORIGIN_REGEX)},
         "build": os.getenv("VERCEL_GIT_COMMIT_SHA", "local")[:7],
         "db": db_status(),
     }

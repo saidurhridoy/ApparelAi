@@ -38,7 +38,7 @@ export default function Home() {
               <Link href="/register" className="px-6 py-3 bg-teal-700 hover:bg-teal-800 text-white rounded font-medium">Start free</Link>
               <Link href="/calculators/fabric" className="px-6 py-3 border rounded font-medium hover:bg-white">Try the calculators</Link>
             </div>
-            <p className="text-xs text-slate-500 mt-3">Every plan is free · no card required · open source on <a href="https://github.com/saidurhridoy/ApparelAi" target="_blank" rel="noreferrer" className="text-teal-700 underline">GitHub</a></p>
+            <p className="text-xs text-slate-500 mt-3">Every plan is free · no card required · built in Bangladesh for the export garment trade</p>
           </div>
           <div className="bg-white border rounded-xl shadow-sm p-6">
             <div className="text-xs uppercase tracking-wide text-slate-500">Workflow</div>

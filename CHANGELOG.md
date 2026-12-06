@@ -54,7 +54,7 @@
 - **Security**: per-IP rate limiting, upload validation, audit log, env-only secrets,
   whitelisted AI-apply payloads, safe document filenames.
 - **Docs & CI**: README, architecture, API reference, feature docs, deployment guide, test
-  plan, roadmap, `.env.example`, PostgreSQL schema, GitHub Actions (pytest + typecheck +
+  plan, roadmap, `.env.example`, PostgreSQL schema, CI pipeline (pytest + typecheck +
   build).
 - **Tests**: 23 pytest cases covering formulas, API flows, AI development-mode guarantees,
   organisation isolation, plan handling and admin guards.

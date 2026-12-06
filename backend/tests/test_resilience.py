@@ -1,6 +1,6 @@
 """The API must fail loudly and diagnosably, never as a bare platform crash.
 
-A Vercel function that raises before FastAPI can handle it answers with
+A serverless function that raises before FastAPI can handle it answers with
 `FUNCTION_INVOCATION_FAILED` and an HTML page. The user sees "A server error has
 occurred" with no idea which call broke, and we cannot reproduce it from outside.
 These tests pin the behaviour that replaced it.
