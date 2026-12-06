@@ -326,3 +326,34 @@ def test_swatch_chip_never_overflows_its_own_box():
             w = Swatch(size, "#4e6b52", label)
             assert w.height >= size + Swatch.CAPTION_H, (size, label, w.height)
             assert w.width == size
+
+
+def test_no_page_is_left_mostly_empty(tmp_path):
+    """A page that holds one small table and 250 mm of white space is not acceptable.
+
+    The order/measurement coverage block used to overflow the cover onto a page of its
+    own; this walks the text of every page and fails if one is a sliver.
+    """
+    import pypdf
+
+    from app.techpack_pdf import build_technical_pack
+
+    spec = tp.template("shirt", 1500)
+    spec["colorways"] = [{"name": "Sage", "code": "PANTONE 16-0110", "hex": "#8A9A86",
+                          "qty": 900, "notes": "Solid"}]
+    spec["size_breakdown"] = [{"size": s, "qty": q} for s, q in
+                              zip(["S", "M", "L", "XL"], [300, 500, 400, 300])]
+    measurements = [{"point_of_measure": "Chest", "size": s, "value_cm": 55 + i,
+                     "tolerance_cm": 1.0} for i, s in enumerate(["S", "M", "L", "XL"])]
+    out = tmp_path / "pack.pdf"
+    build_technical_pack(str(out), {"name": "Shirt", "garment_type": "shirt", "revision": 1},
+                         measurements, [], spec)
+
+    reader = pypdf.PdfReader(str(out))
+    for i, page in enumerate(reader.pages, start=1):
+        text = page.extract_text() or ""
+        # strip the repeating header + footer so only body content is measured
+        body = [ln for ln in text.splitlines()
+                if ln.strip() and not ln.startswith("TECH PACK |") and not ln.startswith("Page ")]
+        chars = sum(len(ln) for ln in body)
+        assert chars > 400, f"page {i} looks empty ({chars} chars of body text): {body[:6]}"

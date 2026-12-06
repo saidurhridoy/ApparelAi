@@ -565,7 +565,55 @@ def _cover(styles, product, spec, summary, qty, measurements, reference_image,
             "No colourway entered. Add colours with Pantone / lab-dip references on the tech pack page - "
             "the pack never assigns a shade by itself.", styles["Body"]))
 
-    # ---- order + POM coverage summary
+    return story
+
+
+def _keep(title: Flowable, *flows: Any) -> KeepTogether:
+    """A section header must never be separated from the table it introduces."""
+    return KeepTogether([title, *flows])
+
+
+def _sketch_page(styles, product, garment: str,
+                 ai_analysis: Optional[Dict[str, Any]] = None,
+                 spec: Optional[Dict[str, Any]] = None,
+                 measurements: Optional[List[Dict[str, Any]]] = None) -> List[Any]:
+    story: List[Any] = []
+    story.append(PageBreak())
+    story.append(SectionTitle("", "Technical sketch and construction callouts", CONTENT_W,
+                              note="Not to scale - not a cutting pattern"))
+    story.append(Paragraph(
+        "Front and back drawn from the garment type and the construction points saved in this pack. "
+        "Numbers on the sketch match the callout list below; the sewing bulletin on the construction "
+        "page gives machine, stitch class and seam allowance for each.", styles["PageSub"]))
+    story.append(Spacer(1, 5))
+
+    # The sketch shares its page with the callout list, the order/measurement coverage
+    # block and (when present) the AI draft observations. A fixed figure height used to
+    # push the last of those onto a page of its own, so the drawing gives up space first.
+    has_ai = bool(isinstance(ai_analysis, dict) and (
+        ai_analysis.get("components_detected") or ai_analysis.get("components_needs_review")
+        or ai_analysis.get("styling_notes") or ai_analysis.get("observations")))
+    fig_h = 96 * mm if has_ai else 104 * mm
+    story.append(FlatFigure(garment, CONTENT_W, fig_h, show_callouts=True))
+    story.append(Spacer(1, 2))
+    story.append(Paragraph(
+        "Schematic flat. Seam placement, placket width and collar shape must be confirmed against the "
+        "approved sample; the flat is not a graded pattern and carries no seam allowance.", styles["Small"]))
+
+    drafted = _confirmed_signatures(spec or {})
+    callouts = ([{"area": d["detail"], "note": d["specification"]} for d in drafted]
+                if drafted else flats.callouts_for(garment))
+    story.append(_keep(SectionTitle("", "Callout list", CONTENT_W),
+                       _table(["#", "Area", "Construction / quality requirement"],
+                              [[f"{i + 1:02d}", c["area"], c["note"]] for i, c in enumerate(callouts)],
+                              widths=[9 * mm, 38 * mm, CONTENT_W - 47 * mm], font=6.9,
+                              align_right_from=0, styles=styles)))
+
+    # ---- colourway print direction, then the order coverage summary that follows it.
+    # NOTE: this block used to sit on the cover page, where it overflowed onto a page of
+    # its own holding a five-row table and nothing else. The cover ends with the
+    # colourway; the production checks live on page 2 next to the sketch.
+    measurements = measurements or []
     sizes: List[str] = []
     poms: List[str] = []
     missing_vals = 0
@@ -591,43 +639,6 @@ def _cover(styles, product, spec, summary, qty, measurements, reference_image,
         story.append(Paragraph(
             f"<b>{missing_vals}</b> measurement value(s) are still blank and print as <i>not provided</i>. "
             "Fill them from the buyer spec or the approved sample before release.", styles["Small"]))
-
-    return story
-
-
-def _keep(title: Flowable, *flows: Any) -> KeepTogether:
-    """A section header must never be separated from the table it introduces."""
-    return KeepTogether([title, *flows])
-
-
-def _sketch_page(styles, product, garment: str,
-                 ai_analysis: Optional[Dict[str, Any]] = None,
-                 spec: Optional[Dict[str, Any]] = None) -> List[Any]:
-    story: List[Any] = []
-    story.append(PageBreak())
-    story.append(SectionTitle("", "Technical sketch and construction callouts", CONTENT_W,
-                              note="Not to scale - not a cutting pattern"))
-    story.append(Paragraph(
-        "Front and back drawn from the garment type and the construction points saved in this pack. "
-        "Numbers on the sketch match the callout list below; the sewing bulletin on the construction "
-        "page gives machine, stitch class and seam allowance for each.", styles["PageSub"]))
-    story.append(Spacer(1, 5))
-
-    fig_h = 118 * mm
-    story.append(FlatFigure(garment, CONTENT_W, fig_h, show_callouts=True))
-    story.append(Spacer(1, 2))
-    story.append(Paragraph(
-        "Schematic flat. Seam placement, placket width and collar shape must be confirmed against the "
-        "approved sample; the flat is not a graded pattern and carries no seam allowance.", styles["Small"]))
-
-    drafted = _confirmed_signatures(spec or {})
-    callouts = ([{"area": d["detail"], "note": d["specification"]} for d in drafted]
-                if drafted else flats.callouts_for(garment))
-    story.append(_keep(SectionTitle("", "Callout list", CONTENT_W),
-                       _table(["#", "Area", "Construction / quality requirement"],
-                              [[f"{i + 1:02d}", c["area"], c["note"]] for i, c in enumerate(callouts)],
-                              widths=[9 * mm, 38 * mm, CONTENT_W - 47 * mm], font=6.9,
-                              align_right_from=0, styles=styles)))
 
     # ---- AI draft observations: design context, unconfirmed by definition
     out: List[Any] = []
@@ -1014,7 +1025,8 @@ def build_technical_pack(path: str, product: Dict[str, Any], measurements: List[
     story: List[Any] = []
     story += _cover(styles, product, spec, summary, qty, measurements, reference_image,
                     ai_analysis=ai_analysis, explicit_qty=explicit_qty)
-    story += _sketch_page(styles, product, garment, ai_analysis=ai_analysis, spec=spec)
+    story += _sketch_page(styles, product, garment, ai_analysis=ai_analysis, spec=spec,
+                         measurements=measurements)
     story += _bom_page(styles, product, spec, bom, qty, explicit_qty=explicit_qty)
     story += _construction_page(styles, product, spec)
     story += _measurement_page(styles, measurements, spec, explicit_qty=explicit_qty)
