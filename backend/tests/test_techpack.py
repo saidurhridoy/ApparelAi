@@ -293,3 +293,21 @@ def test_generated_techpack_download_is_the_multi_page_pdf():
     text = "\n".join((p.extract_text() or "") for p in reader.pages)
     assert "TECHNICAL PACK" in text and "FRONT" in text and "BACK" in text
     assert "Page 1 of" in text
+
+
+def test_garment_aliases_map_to_a_drawable_flat_and_its_callouts():
+    from app import flats
+
+    for alias, expected in (("tee", "tshirt"), ("polo shirt", "polo"), ("pants", "trouser"),
+                            ("denim", "trouser"), ("jacket", "jacket"), ("tank", "tshirt")):
+        assert flats.model_for(alias) == expected, alias
+        assert flats.callouts_for(alias), alias
+    # every drawable garment must render without raising
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    c = canvas.Canvas("/tmp/_flats_smoke.pdf", pagesize=A4)
+    for garment in flats.MODELS:
+        flats.draw_pair_on(c, 20, 300, 500, 400, garment)
+        c.showPage()
+    c.save()

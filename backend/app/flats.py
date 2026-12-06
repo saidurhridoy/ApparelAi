@@ -313,7 +313,12 @@ def model_for(garment_type: str | None) -> str:
 
 
 def callouts_for(garment_type: str | None) -> List[Dict[str, str]]:
-    return CALLOUTS.get(model_for(garment_type), CALLOUTS[DEFAULT_CALLOUTS])
+    """Construction points for the garment, falling back to the closest family."""
+    key = model_for(garment_type)
+    if key in CALLOUTS:
+        return CALLOUTS[key]
+    # a jacket is built like a shirt (collar, placket, cuff, yolk, hem)
+    return CALLOUTS["shirt"] if key == "jacket" else CALLOUTS[DEFAULT_CALLOUTS]
 
 
 # --------------------------------------------------------------------------- details
