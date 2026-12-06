@@ -93,8 +93,6 @@ app.include_router(documents.router)
 app.include_router(users.router)
 app.include_router(admin.router)
 app.include_router(feedback.router)
-from .routers import diag_tmp  # TEMPORARY - remove after the live check
-app.include_router(diag_tmp.router)
 
 
 class ErrorShieldMiddleware:
