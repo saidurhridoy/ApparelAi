@@ -19,6 +19,6 @@ alembic upgrade head
 ```
 
 ## Backups
-Free-tier Postgres (Neon/Supabase) supports automated daily backups — enable them and
-export a `pg_dump` weekly. Generated documents live in `DOCUMENTS_DIR`; back that path up
-(or move to object storage) alongside the database.
+Managed Postgres usually offers automated daily backups — enable them and export a
+`pg_dump` weekly. Generated documents live in `DOCUMENTS_DIR`; back that path up (or move
+to object storage) alongside the database.
