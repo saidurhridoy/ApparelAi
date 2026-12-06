@@ -30,7 +30,11 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+# Google retires models out from under API keys ("no longer available to new users").
+# When the configured model answers 404 we retry down this list instead of failing the
+# user's drafting request, and report which model actually answered.
+FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest")
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_TIMEOUT = 60.0
 
@@ -106,6 +110,27 @@ def _api_key() -> str:
 
 def _model() -> str:
     return (os.getenv("GEMINI_MODEL") or DEFAULT_MODEL).strip()
+
+
+def _model_chain() -> List[str]:
+    chain = [_model()]
+    for candidate in FALLBACK_MODELS:
+        if candidate not in chain:
+            chain.append(candidate)
+    return chain
+
+
+_ANSWERED_WITH: Optional[str] = None
+
+
+def answered_model() -> str:
+    """The model that actually served the last successful call."""
+    return _ANSWERED_WITH or _model()
+
+
+def _record_model(candidate: str) -> None:  # pragma: no cover - trivial state
+    global _ANSWERED_WITH
+    _ANSWERED_WITH = candidate
 
 
 def configured() -> bool:
@@ -353,12 +378,13 @@ def _describe_http_error(status: int, body: str) -> str:
 
 
 def _generate(parts: List[Dict[str, Any]], *, temperature: float = 0.2,
-              max_tokens: int = 8192) -> Dict[str, Any]:
-    """One generateContent round trip. Returns the parsed JSON object."""
+              max_tokens: int = 8192, want_json: bool = True) -> Dict[str, Any]:
+    """One generateContent round trip (with model fallback). Returns parsed JSON."""
+    global _ANSWERED_WITH
+    _ANSWERED_WITH = None
     key = _api_key()
     if not key:
         raise GeminiError("no key configured")
-    url = f"{API_ROOT}/models/{_model()}:generateContent"
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": parts}],
@@ -366,7 +392,7 @@ def _generate(parts: List[Dict[str, Any]], *, temperature: float = 0.2,
             "temperature": temperature,
             "topP": 0.95,
             "maxOutputTokens": max_tokens,
-            "responseMimeType": "application/json",
+            **({"responseMimeType": "application/json"} if want_json else {}),
         },
         "safetySettings": [
             {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"},
@@ -376,17 +402,28 @@ def _generate(parts: List[Dict[str, Any]], *, temperature: float = 0.2,
         ],
     }
     timeout = float(os.getenv("GEMINI_TIMEOUT_SECONDS") or DEFAULT_TIMEOUT)
-    try:
-        with httpx.Client(timeout=timeout) as client:
-            resp = client.post(url, params={"key": key}, json=body,
-                               headers={"Content-Type": "application/json"})
-    except httpx.TimeoutException:
-        raise GeminiError(f"Gemini did not answer within {timeout:.0f}s")
-    except httpx.HTTPError as exc:
-        raise GeminiError(f"Could not reach Gemini ({type(exc).__name__})")
-
-    if resp.status_code != 200:
-        raise GeminiError(_describe_http_error(resp.status_code, resp.text))
+    resp = None
+    last_error: Optional[GeminiError] = None
+    for candidate in _model_chain():
+        url = f"{API_ROOT}/models/{candidate}:generateContent"
+        try:
+            with httpx.Client(timeout=timeout) as client:
+                resp = client.post(url, params={"key": key}, json=body,
+                                   headers={"Content-Type": "application/json"})
+        except httpx.TimeoutException:
+            raise GeminiError(f"Gemini did not answer within {timeout:.0f}s")
+        except httpx.HTTPError as exc:
+            raise GeminiError(f"Could not reach Gemini ({type(exc).__name__})")
+        if resp.status_code == 404 and candidate != _model_chain()[-1]:
+            # retired model name: remember why and try the next one in the chain
+            last_error = GeminiError(_describe_http_error(404, resp.text))
+            continue
+        if resp.status_code != 200:
+            raise GeminiError(_describe_http_error(resp.status_code, resp.text))
+        _record_model(candidate)
+        break
+    else:  # pragma: no cover - the loop always ends on break or raise
+        raise last_error or GeminiError("No Gemini model could be reached")
 
     try:
         payload = resp.json()
@@ -403,6 +440,8 @@ def _generate(parts: List[Dict[str, Any]], *, temperature: float = 0.2,
                    (candidate.get("content") or {}).get("parts") or [])
     if not text.strip():
         raise GeminiError(f"Gemini returned an empty answer (finishReason={finish or 'unknown'})")
+    if not want_json:
+        return {"text": text.strip()}
     try:
         return json.loads(_strip_fences(text))
     except json.JSONDecodeError:
@@ -474,7 +513,7 @@ def draft_tech_pack(product: Dict[str, Any], *, brief: str = "", quantity: int =
                              "image or a longer brief.")
     draft.update({
         "state": "draft",
-        "model": _model(),
+        "model": answered_model(),
         "has_image": image is not None,
         "image_name": image_name if image is not None else None,
         "brief": (brief or "").strip()[:4000],

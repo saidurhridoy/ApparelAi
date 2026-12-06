@@ -103,7 +103,7 @@ Copy `.env.example`. Nothing is required except `SECRET_KEY` in production.
 | `DOCUMENTS_DIR` | where generated files are written |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | per-IP limiter |
 | `GEMINI_API_KEY` | Google AI Studio key — enables vision reading **and** tech-pack drafting |
-| `GEMINI_MODEL` / `GEMINI_TIMEOUT_SECONDS` | model (default `gemini-2.5-flash`) and per-call timeout |
+| `GEMINI_MODEL` / `GEMINI_TIMEOUT_SECONDS` | model (default `gemini-3.5-flash-lite`) and per-call timeout |
 | `BACKEND_URL` | frontend → backend proxy target |
 | `NEXT_PUBLIC_API_URL` | only if the API is served from a different public domain |
 

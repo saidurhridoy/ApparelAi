@@ -61,7 +61,7 @@ MODEL_ANSWER = {
     "size_breakdown": [{"size": "M", "qty": 1000}],
 }
 
-FAKE_MODEL_ID = "gemini-2.5-flash"
+FAKE_MODEL_ID = "gemini-3.5-flash-lite"
 
 
 @pytest.fixture
@@ -267,3 +267,41 @@ def test_unconfirmed_draft_says_so_in_the_pdf(tmp_path, fake_model):
     assert "NOT yet confirmed" in text
     # the generic family callouts stay in place until a human signs the draft off
     assert "Two-piece collar" in text
+
+
+# ---------------------------------------------------------------- model retirement
+
+def test_a_retired_model_is_skipped_and_the_answering_model_is_reported(monkeypatch):
+    """Google retires model names per key; drafting must survive that, not 404 the user."""
+    import httpx
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-retired-model")
+    seen = []
+
+    class FakeResponse:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self._payload = payload
+            self.text = json.dumps(payload)
+
+        def json(self):
+            return self._payload
+
+    def fake_post(self, url, params=None, json=None, headers=None):
+        model = url.rsplit("/models/", 1)[-1].split(":")[0]
+        seen.append(model)
+        if model == "gemini-retired-model":
+            return FakeResponse(404, {"error": {"message":
+                "This model is no longer available to new users."}})
+        return FakeResponse(200, {"candidates": [{"content": {"parts": [
+            {"text": MODEL_ANSWER_JSON}]}}]})
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    raw = gemini_service.generate_json([{"text": "draft this shirt"}])
+    assert raw["garment_type"] == "shirt"
+    assert seen[0] == "gemini-retired-model"
+    assert seen[-1] == gemini_service.answered_model() != "gemini-retired-model"
+
+
+MODEL_ANSWER_JSON = json.dumps(MODEL_ANSWER)
