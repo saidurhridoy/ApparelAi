@@ -35,7 +35,7 @@ DEFAULT_MODEL = "gemini-3.5-flash-lite"
 # When the configured model answers 404 we retry down this list instead of failing the
 # user's drafting request, and report which model actually answered.
 FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest")
-API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
+API_ROOT = (os.getenv("GEMINI_API_BASE") or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
 DEFAULT_TIMEOUT = 60.0
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
